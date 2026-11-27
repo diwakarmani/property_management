@@ -14,7 +14,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { colors, typography, spacing } from '@/theme';
 import { PropertyService } from '@/api/services/property.service';
 import { UploadService } from '@/api/services/upload.service';
-import { queryClient, queryKeys } from '@/api/queryClient';
+import { queryClient } from '@/api/queryClient';
+import { invalidateListings } from '@/api/hooks/useProperties';
 import type { PropertyImageDTO } from '@/api/types/property.types';
 
 const PropertyImagesScreen = ({ navigation, route }: any) => {
@@ -27,12 +28,14 @@ const PropertyImagesScreen = ({ navigation, route }: any) => {
 
   const fetchImages = () => {
     PropertyService.getImages(propertyId)
-      .then(res => setImages(res.data.data ?? []))
-      .catch(err => console.error('Failed to load images', err))
+      .then((res) => setImages(res.data.data ?? []))
+      .catch((err) => console.error('Failed to load images', err))
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { fetchImages(); }, [propertyId]);
+  useEffect(() => {
+    fetchImages();
+  }, [propertyId]);
 
   const handlePickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -68,13 +71,14 @@ const PropertyImagesScreen = ({ navigation, route }: any) => {
       }
     }
 
-    queryClient.invalidateQueries({ queryKey: queryKeys.property(propertyId) });
+    // The list card shows the cover photo, so it is stale too.
+    invalidateListings(queryClient, propertyId);
     setUploading(false);
 
     if (failCount > 0) {
       Alert.alert(
         'Some Uploads Failed',
-        `${failCount} of ${result.assets.length} image${failCount === 1 ? '' : 's'} could not be uploaded.`
+        `${failCount} of ${result.assets.length} image${failCount === 1 ? '' : 's'} could not be uploaded.`,
       );
     }
   };
@@ -82,9 +86,8 @@ const PropertyImagesScreen = ({ navigation, route }: any) => {
   const handleSetPrimary = (image: PropertyImageDTO) => {
     PropertyService.setPrimaryImage(propertyId, image.id!)
       .then(() => {
-        setImages(prev => prev.map(img => ({ ...img, isPrimary: img.id === image.id })));
-        queryClient.invalidateQueries({ queryKey: queryKeys.property(propertyId) });
-        queryClient.invalidateQueries({ queryKey: queryKeys.myListings });
+        setImages((prev) => prev.map((img) => ({ ...img, isPrimary: img.id === image.id })));
+        invalidateListings(queryClient, propertyId);
       })
       .catch(() => Alert.alert('Error', 'Failed to set primary image'));
   };
@@ -98,9 +101,8 @@ const PropertyImagesScreen = ({ navigation, route }: any) => {
         onPress: () => {
           PropertyService.deleteImage(propertyId, image.id!)
             .then(() => {
-              setImages(prev => prev.filter(img => img.id !== image.id));
-              queryClient.invalidateQueries({ queryKey: queryKeys.property(propertyId) });
-              queryClient.invalidateQueries({ queryKey: queryKeys.myListings });
+              setImages((prev) => prev.filter((img) => img.id !== image.id));
+              invalidateListings(queryClient, propertyId);
             })
             .catch(() => Alert.alert('Error', 'Failed to delete image'));
         },
@@ -123,7 +125,12 @@ const PropertyImagesScreen = ({ navigation, route }: any) => {
             <Text style={styles.actionBtnText}>Set Primary</Text>
           </TouchableOpacity>
         )}
-        <TouchableOpacity style={[styles.actionBtn, styles.deleteBtn]} onPress={() => handleDelete(item)}>
+        <TouchableOpacity
+          style={[styles.actionBtn, styles.deleteBtn]}
+          onPress={() => handleDelete(item)}
+          accessibilityRole="button"
+          accessibilityLabel="Delete image"
+        >
           <Ionicons name="trash-outline" size={16} color={colors.error} />
         </TouchableOpacity>
       </View>
@@ -141,14 +148,23 @@ const PropertyImagesScreen = ({ navigation, route }: any) => {
   return (
     <View style={styles.container}>
       <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
           <Ionicons name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
-        <Text style={styles.topBarTitle} numberOfLines={1}>Images</Text>
+        <Text style={styles.topBarTitle} numberOfLines={1}>
+          Images
+        </Text>
         <TouchableOpacity
           style={[styles.uploadBtn, uploading && styles.uploadBtnDisabled]}
           onPress={handlePickImage}
           disabled={uploading}
+          accessibilityRole="button"
+          accessibilityLabel="Add image"
         >
           {uploading ? (
             <ActivityIndicator size="small" color={colors.white} />
@@ -160,12 +176,14 @@ const PropertyImagesScreen = ({ navigation, route }: any) => {
 
       <View style={styles.subtitleBar}>
         <Text style={styles.subtitle}>{propertyTitle}</Text>
-        <Text style={styles.imageCount}>{images.length} image{images.length !== 1 ? 's' : ''}</Text>
+        <Text style={styles.imageCount}>
+          {images.length} image{images.length !== 1 ? 's' : ''}
+        </Text>
       </View>
 
       <FlatList
         data={images}
-        keyExtractor={item => String(item.id ?? item.imageUrl)}
+        keyExtractor={(item) => String(item.id ?? item.imageUrl)}
         renderItem={({ item }) => <ImageCard item={item} />}
         numColumns={2}
         columnWrapperStyle={styles.row}
@@ -175,7 +193,11 @@ const PropertyImagesScreen = ({ navigation, route }: any) => {
             <Ionicons name="images-outline" size={64} color={colors.border} />
             <Text style={styles.emptyTitle}>No images yet</Text>
             <Text style={styles.emptySub}>Tap + to add your first photo</Text>
-            <TouchableOpacity style={styles.addPhotoBtn} onPress={handlePickImage} disabled={uploading}>
+            <TouchableOpacity
+              style={styles.addPhotoBtn}
+              onPress={handlePickImage}
+              disabled={uploading}
+            >
               {uploading ? (
                 <ActivityIndicator color={colors.white} />
               ) : (
@@ -308,9 +330,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     backgroundColor: colors.errorSurface,
   },
-  actionBtnText: { fontSize: 11, color: colors.primary, fontWeight: typography.fontWeight.semibold },
+  actionBtnText: {
+    fontSize: 11,
+    color: colors.primary,
+    fontWeight: typography.fontWeight.semibold,
+  },
   empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
-  emptyTitle: { fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.bold, color: colors.text, marginTop: spacing.sm },
+  emptyTitle: {
+    fontSize: typography.fontSize.lg,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.text,
+    marginTop: spacing.sm,
+  },
   emptySub: { fontSize: typography.fontSize.sm, color: colors.textSecondary },
   addPhotoBtn: {
     flexDirection: 'row',
@@ -327,7 +358,11 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 6,
   },
-  addPhotoBtnText: { color: colors.white, fontWeight: typography.fontWeight.bold, fontSize: typography.fontSize.md },
+  addPhotoBtnText: {
+    color: colors.white,
+    fontWeight: typography.fontWeight.bold,
+    fontSize: typography.fontSize.md,
+  },
 });
 
 export default PropertyImagesScreen;

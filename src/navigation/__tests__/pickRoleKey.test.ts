@@ -9,8 +9,8 @@ describe('pickRoleKey', () => {
     expect(pickRoleKey(['REALTOR'])).toBe('realtor');
   });
 
-  it('routes SELLER to seller (KB-02 regression)', () => {
-    expect(pickRoleKey(['SELLER'])).toBe('seller');
+  it('gives a retired SELLER role no app of its own (ADR-0003): buyer tabs', () => {
+    expect(pickRoleKey(['SELLER'])).toBe('buyer');
   });
 
   it('routes BUYER to buyer (default tab navigator)', () => {
@@ -26,7 +26,7 @@ describe('pickRoleKey', () => {
   it('picks the highest-privilege role first when multiple are present', () => {
     expect(pickRoleKey(['BUYER', 'SUPER_ADMIN'])).toBe('admin');
     expect(pickRoleKey(['SELLER', 'REALTOR'])).toBe('realtor');
-    expect(pickRoleKey(['BUYER', 'SELLER'])).toBe('seller');
+    expect(pickRoleKey(['BUYER', 'SELLER'])).toBe('buyer');
   });
 
   it('ignores unknown roles and falls back to buyer', () => {
@@ -40,10 +40,13 @@ describe('requiresLocationSelection', () => {
     expect(requiresLocationSelection(['BUYER'], true)).toBe(false);
   });
 
-  it('does not gate admin, realtor, or seller sessions', () => {
+  it('does not gate admin or agent sessions', () => {
     expect(requiresLocationSelection(['SUPER_ADMIN'], false)).toBe(false);
     expect(requiresLocationSelection(['REALTOR'], false)).toBe(false);
-    expect(requiresLocationSelection(['SELLER'], false)).toBe(false);
+  });
+
+  it('treats an old BUYER+SELLER account as a buyer (SELLER grants nothing)', () => {
+    expect(requiresLocationSelection(['BUYER', 'SELLER'], false)).toBe(true);
   });
 
   it('does not gate mixed higher-privilege sessions', () => {

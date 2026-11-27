@@ -1,8 +1,10 @@
-/* eslint-disable no-undef */
+// Gesture Handler's native module has no JS implementation under Jest.
+require('react-native-gesture-handler/jestSetup');
+
 // Jest setup — mocks native modules that have no JS implementation under Node.
 
 jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock')
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 
 jest.mock('expo-secure-store', () => {

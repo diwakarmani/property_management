@@ -1,7 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RealtorService } from '@/api/services/realtor.service';
+import { useSelector } from 'react-redux';
+import { RealtorService, fromPublicAgentProfile } from '@/api/services/realtor.service';
+import type { RootState } from '@/store';
 import { queryKeys, STALE_TIME } from '@/api/queryClient';
-import type { ConnectRealtorRequest, RealtorStatsDTO } from '@/api/types/property.types';
+import type {
+  ConnectRealtorRequest,
+  RealtorProfileDTO,
+  RealtorStatsDTO,
+} from '@/api/types/property.types';
 
 export const useRealtorStatsQuery = () =>
   useQuery({
@@ -13,10 +19,19 @@ export const useRealtorStatsQuery = () =>
     staleTime: STALE_TIME.MEDIUM,
   });
 
-export const useRealtorProfileQuery = (realtorId: number | null | undefined) =>
-  useQuery({
-    queryKey: realtorId != null ? queryKeys.realtorProfile(realtorId) : ['realtor', 'profile', 'none'],
-    queryFn: async () => {
+// Guests read the public profile: the signed-in route needs a token (ADR-0006, S7).
+export const useRealtorProfileQuery = (realtorId: number | null | undefined) => {
+  const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
+  return useQuery({
+    queryKey:
+      realtorId != null
+        ? [...queryKeys.realtorProfile(realtorId), isAuthenticated ? 'account' : 'public']
+        : ['realtor', 'profile', 'none'],
+    queryFn: async (): Promise<RealtorProfileDTO | undefined> => {
+      if (!isAuthenticated) {
+        const res = await RealtorService.getPublicProfile(realtorId as number);
+        return res.data.data ? fromPublicAgentProfile(res.data.data) : undefined;
+      }
       const res = await RealtorService.getProfile(realtorId as number);
       return res.data.data;
     },
@@ -25,6 +40,7 @@ export const useRealtorProfileQuery = (realtorId: number | null | undefined) =>
     retry: false,
     gcTime: 60_000,
   });
+};
 
 export const useConnectRealtorMutation = (realtorId: number | null | undefined) => {
   const qc = useQueryClient();

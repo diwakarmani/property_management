@@ -3,7 +3,6 @@ import {
   View,
   Text,
   FlatList,
-  ScrollView,
   StyleSheet,
   TouchableOpacity,
   TextInput,
@@ -11,7 +10,6 @@ import {
   ActivityIndicator,
   RefreshControl,
   Modal,
-  Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
@@ -20,23 +18,47 @@ import { colors, typography, spacing } from '@/theme';
 import { AdminService, type AdminUserDTO } from '@/api/services/admin.service';
 import type { RootState } from '@/store';
 
-const ALL_ROLES = ['BUYER', 'SELLER', 'REALTOR', 'SUPER_ADMIN'] as const;
-type RoleKey = typeof ALL_ROLES[number];
+// SELLER is retired (ADR-0003): not offered, and dropped when an old account's roles are saved
+// (the backend refuses it).
+const ALL_ROLES = ['BUYER', 'REALTOR', 'SUPER_ADMIN'] as const;
+type RoleKey = (typeof ALL_ROLES)[number];
 
-const ROLE_CONFIG: Record<RoleKey, {
-  label: string;
-  description: string;
-  icon: string;
-  color: string;
-}> = {
-  BUYER:      { label: 'Buyer',      description: 'Browse & favourite properties',           icon: 'person',           color: '#F39C12' },
-  SELLER:     { label: 'Seller',     description: 'List own properties, manage inquiries',    icon: 'home',             color: '#27AE60' },
-  REALTOR:    { label: 'Realtor',    description: 'Create listings, manage client inquiries', icon: 'briefcase',        color: '#2980B9' },
-  SUPER_ADMIN:{ label: 'Super Admin',description: 'Full platform access & admin controls',    icon: 'shield-checkmark', color: '#E74C3C' },
+const ROLE_CONFIG: Record<
+  RoleKey,
+  {
+    label: string;
+    description: string;
+    icon: string;
+    color: string;
+  }
+> = {
+  BUYER: {
+    label: 'Buyer',
+    description: 'Browse & favourite properties',
+    icon: 'person',
+    color: '#F39C12',
+  },
+  REALTOR: {
+    label: 'Agent',
+    description: 'Create listings, manage client inquiries',
+    icon: 'briefcase',
+    color: '#2980B9',
+  },
+  SUPER_ADMIN: {
+    label: 'Super Admin',
+    description: 'Full platform access & admin controls',
+    icon: 'shield-checkmark',
+    color: '#E74C3C',
+  },
 };
 
 const roleOf = (role: string) =>
-  ROLE_CONFIG[role as RoleKey] ?? { label: role, description: '', icon: 'person', color: colors.primary };
+  ROLE_CONFIG[role as RoleKey] ?? {
+    label: role,
+    description: '',
+    icon: 'person',
+    color: colors.primary,
+  };
 
 const RoleAssignSheet = ({
   user,
@@ -56,22 +78,24 @@ const RoleAssignSheet = ({
   currentUserId?: number;
 }) => {
   const insets = useSafeAreaInsets();
-  const visibleRoles = (user.roles ?? []).filter(r => ALL_ROLES.includes(r as RoleKey));
+  const visibleRoles = (user.roles ?? []).filter((r) => ALL_ROLES.includes(r as RoleKey));
   const primaryCfg = roleOf(visibleRoles[0] ?? 'BUYER');
   const isSelf = currentUserId !== undefined && user.id === currentUserId;
 
   return (
     <View style={sheet.overlay}>
-
       <TouchableOpacity style={sheet.backdrop} activeOpacity={1} onPress={onClose} />
 
       <View style={[sheet.panel, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
-
         <View style={sheet.handle} />
 
         <View style={sheet.headerRow}>
           <Text style={sheet.title}>Assign Roles</Text>
-          <TouchableOpacity style={sheet.closeBtn} onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <TouchableOpacity
+            style={sheet.closeBtn}
+            onPress={onClose}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
             <Ionicons name="close" size={18} color={colors.text} />
           </TouchableOpacity>
         </View>
@@ -86,15 +110,17 @@ const RoleAssignSheet = ({
             <Text style={sheet.userName} numberOfLines={1}>
               {user.firstName} {user.lastName}
             </Text>
-            <Text style={sheet.userEmail} numberOfLines={1}>{user.email}</Text>
+            <Text style={sheet.userEmail} numberOfLines={1}>
+              {user.email}
+            </Text>
           </View>
         </View>
 
         <Text style={sheet.sectionLabel}>Select roles for this user</Text>
 
         <View style={sheet.roleList}>
-          {ALL_ROLES.map(role => {
-            const cfg    = roleOf(role);
+          {ALL_ROLES.map((role) => {
+            const cfg = roleOf(role);
             const active = selectedRoles.includes(role);
             const locked = isSelf && role === 'SUPER_ADMIN';
             return (
@@ -102,23 +128,35 @@ const RoleAssignSheet = ({
                 key={role}
                 style={[
                   sheet.roleRow,
-                  active && !locked && { borderColor: cfg.color, backgroundColor: cfg.color + '0C' },
+                  active &&
+                    !locked && { borderColor: cfg.color, backgroundColor: cfg.color + '0C' },
                   locked && sheet.roleRowLocked,
                 ]}
                 onPress={() => !locked && onToggle(role)}
                 activeOpacity={locked ? 1 : 0.72}
               >
-
-                <View style={[sheet.roleIcon, { backgroundColor: (locked ? colors.textLight : cfg.color) + '1E' }]}>
-                  <Ionicons name={cfg.icon as any} size={20} color={locked ? colors.textLight : cfg.color} />
+                <View
+                  style={[
+                    sheet.roleIcon,
+                    { backgroundColor: (locked ? colors.textLight : cfg.color) + '1E' },
+                  ]}
+                >
+                  <Ionicons
+                    name={cfg.icon as any}
+                    size={20}
+                    color={locked ? colors.textLight : cfg.color}
+                  />
                 </View>
 
                 <View style={sheet.roleText}>
-                  <Text style={[
-                    sheet.roleLabel,
-                    active && !locked && { color: cfg.color, fontWeight: typography.fontWeight.bold },
-                    locked && { color: colors.textSecondary },
-                  ]}>
+                  <Text
+                    style={[
+                      sheet.roleLabel,
+                      active &&
+                        !locked && { color: cfg.color, fontWeight: typography.fontWeight.bold },
+                      locked && { color: colors.textSecondary },
+                    ]}
+                  >
                     {cfg.label}
                     {locked && '  🔒'}
                   </Text>
@@ -127,14 +165,16 @@ const RoleAssignSheet = ({
                   </Text>
                 </View>
 
-                <View style={[
-                  sheet.checkbox,
-                  locked
-                    ? { backgroundColor: colors.border, borderColor: colors.border }
-                    : active
-                      ? { backgroundColor: cfg.color, borderColor: cfg.color }
-                      : { borderColor: colors.border },
-                ]}>
+                <View
+                  style={[
+                    sheet.checkbox,
+                    locked
+                      ? { backgroundColor: colors.border, borderColor: colors.border }
+                      : active
+                        ? { backgroundColor: cfg.color, borderColor: cfg.color }
+                        : { borderColor: colors.border },
+                  ]}
+                >
                   {(active || locked) && <Ionicons name="checkmark" size={13} color="#fff" />}
                 </View>
               </TouchableOpacity>
@@ -157,7 +197,6 @@ const RoleAssignSheet = ({
             </>
           )}
         </TouchableOpacity>
-
       </View>
     </View>
   );
@@ -169,7 +208,7 @@ const sheet = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.5)',
   },
   panel: {
@@ -334,52 +373,67 @@ const ManageUsersScreen = ({ route }: any) => {
   const roleFilter: string | null = route?.params?.roleFilter ?? null;
   const currentUserId = useSelector((state: RootState) => state.auth.user?.id);
 
-  const [users, setUsers]             = useState<AdminUserDTO[]>([]);
-  const [search, setSearch]           = useState('');
-  const [loading, setLoading]         = useState(true);
-  const [searching, setSearching]     = useState(false);
-  const [refreshing, setRefreshing]   = useState(false);
-  const [page, setPage]               = useState(0);
-  const [hasMore, setHasMore]         = useState(true);
+  const [users, setUsers] = useState<AdminUserDTO[]>([]);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [searching, setSearching] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
 
   const [roleModalUser, setRoleModalUser] = useState<AdminUserDTO | null>(null);
   const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
-  const [savingRoles, setSavingRoles]     = useState(false);
+  const [savingRoles, setSavingRoles] = useState(false);
 
-  const fetchUsers = useCallback((reset = false) => {
-    const currentPage = reset ? 0 : page;
-    if (reset) { setLoading(true); setPage(0); }
-    AdminService.getUsers(currentPage, 20, roleFilter)
-      .then(res => {
-        const data = res.data.data;
-        setUsers(prev => reset ? (data?.content ?? []) : [...prev, ...(data?.content ?? [])]);
-        setHasMore(!(data?.last ?? true));
-        if (!reset) setPage(p => p + 1);
-      })
-      .catch(() => {})
-      .finally(() => { setLoading(false); setRefreshing(false); setLoadingMore(false); });
-  }, [page, roleFilter]);
+  const fetchUsers = useCallback(
+    (reset = false) => {
+      const currentPage = reset ? 0 : page;
+      if (reset) {
+        setLoading(true);
+        setPage(0);
+      }
+      AdminService.getUsers(currentPage, 20, roleFilter)
+        .then((res) => {
+          const data = res.data.data;
+          setUsers((prev) => (reset ? (data?.content ?? []) : [...prev, ...(data?.content ?? [])]));
+          setHasMore(!(data?.last ?? true));
+          if (!reset) setPage((p) => p + 1);
+        })
+        .catch(() => {})
+        .finally(() => {
+          setLoading(false);
+          setRefreshing(false);
+          setLoadingMore(false);
+        });
+    },
+    [page, roleFilter],
+  );
 
-  useEffect(() => { fetchUsers(true); }, [roleFilter]);
+  useEffect(() => {
+    fetchUsers(true);
+  }, [roleFilter]);
 
   const handleSearch = useCallback(() => {
-    if (!search.trim()) { fetchUsers(true); return; }
+    if (!search.trim()) {
+      fetchUsers(true);
+      return;
+    }
     setSearching(true);
     AdminService.searchUsers(search.trim())
-      .then(res => setUsers(res.data.data?.content ?? []))
+      .then((res) => setUsers(res.data.data?.content ?? []))
       .catch(() => {})
       .finally(() => setSearching(false));
   }, [search]);
 
   const openRoleModal = (user: AdminUserDTO) => {
     setRoleModalUser(user);
-    setSelectedRoles((user.roles ?? []).filter(r => ALL_ROLES.includes(r as RoleKey)));
+    setSelectedRoles((user.roles ?? []).filter((r) => ALL_ROLES.includes(r as RoleKey)));
   };
 
   const toggleRole = (role: string) =>
-    setSelectedRoles(prev =>
-      prev.includes(role) ? prev.filter(r => r !== role) : [...prev, role]
+    setSelectedRoles((prev) =>
+      prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role],
     );
 
   const handleSaveRoles = () => {
@@ -391,12 +445,14 @@ const ManageUsersScreen = ({ route }: any) => {
     setSavingRoles(true);
     AdminService.assignRoles(roleModalUser.id, selectedRoles)
       .then(() => {
-        setUsers(prev =>
-          prev.map(u => u.id === roleModalUser.id ? { ...u, roles: selectedRoles } : u)
+        setUsers((prev) =>
+          prev.map((u) => (u.id === roleModalUser.id ? { ...u, roles: selectedRoles } : u)),
         );
         setRoleModalUser(null);
       })
-      .catch(err => Alert.alert('Error', err?.response?.data?.message ?? 'Failed to update roles'))
+      .catch((err) =>
+        Alert.alert('Error', err?.response?.data?.message ?? 'Failed to update roles'),
+      )
       .finally(() => setSavingRoles(false));
   };
 
@@ -407,49 +463,45 @@ const ManageUsersScreen = ({ route }: any) => {
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Delete', style: 'destructive',
+          text: 'Delete',
+          style: 'destructive',
           onPress: () =>
             AdminService.deleteUser(user.id)
-              .then(() => setUsers(prev => prev.filter(u => u.id !== user.id)))
+              .then(() => setUsers((prev) => prev.filter((u) => u.id !== user.id)))
               .catch(() => Alert.alert('Error', 'Failed to delete user')),
         },
-      ]
+      ],
     );
 
   const handleToggleActive = (user: AdminUserDTO) => {
     const action = user.isActive ? 'Deactivate' : 'Activate';
-    Alert.alert(
-      `${action} User`,
-      `${action} account for ${user.firstName} ${user.lastName}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: action,
-          onPress: () => {
-            const call = user.isActive
-              ? AdminService.deactivateUser(user.id)
-              : AdminService.activateUser(user.id);
-            call
-              .then(res => {
-                const updated = res.data?.data;
-                if (updated) {
-                  setUsers(prev => prev.map(u => u.id === updated.id ? updated : u));
-                }
-              })
-              .catch(() => Alert.alert('Error', `Failed to ${action.toLowerCase()} user`));
-          },
+    Alert.alert(`${action} User`, `${action} account for ${user.firstName} ${user.lastName}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: action,
+        onPress: () => {
+          const call = user.isActive
+            ? AdminService.deactivateUser(user.id)
+            : AdminService.activateUser(user.id);
+          call
+            .then((res) => {
+              const updated = res.data?.data;
+              if (updated) {
+                setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+              }
+            })
+            .catch(() => Alert.alert('Error', `Failed to ${action.toLowerCase()} user`));
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const UserCard = ({ user }: { user: AdminUserDTO }) => {
-    const visibleRoles = (user.roles ?? []).filter(r => ALL_ROLES.includes(r as RoleKey));
-    const primaryCfg   = roleOf(visibleRoles[0] ?? 'BUYER');
+    const visibleRoles = (user.roles ?? []).filter((r) => ALL_ROLES.includes(r as RoleKey));
+    const primaryCfg = roleOf(visibleRoles[0] ?? 'BUYER');
 
     return (
       <View style={[styles.card, !user.isActive && styles.cardInactive]}>
-
         <View style={styles.cardRow}>
           <View style={[styles.avatar, { backgroundColor: primaryCfg.color + '20' }]}>
             <Text style={[styles.avatarText, { color: primaryCfg.color }]}>
@@ -470,7 +522,9 @@ const ManageUsersScreen = ({ route }: any) => {
                 </View>
               )}
             </View>
-            <Text style={styles.userEmail} numberOfLines={1}>{user.email}</Text>
+            <Text style={styles.userEmail} numberOfLines={1}>
+              {user.email}
+            </Text>
             {!!user.phone && (
               <View style={styles.phoneRow}>
                 <Ionicons name="call-outline" size={11} color={colors.textLight} />
@@ -487,12 +541,15 @@ const ManageUsersScreen = ({ route }: any) => {
             {visibleRoles.length === 0 ? (
               <Text style={styles.noRoleText}>No role</Text>
             ) : (
-              visibleRoles.map(role => {
+              visibleRoles.map((role) => {
                 const cfg = roleOf(role);
                 return (
                   <View
                     key={role}
-                    style={[styles.chip, { backgroundColor: cfg.color + '15', borderColor: cfg.color + '55' }]}
+                    style={[
+                      styles.chip,
+                      { backgroundColor: cfg.color + '15', borderColor: cfg.color + '55' },
+                    ]}
                   >
                     <Ionicons name={cfg.icon as any} size={11} color={cfg.color} />
                     <Text style={[styles.chipText, { color: cfg.color }]}>{cfg.label}</Text>
@@ -541,7 +598,6 @@ const ManageUsersScreen = ({ route }: any) => {
 
   return (
     <View style={styles.container}>
-
       <View style={styles.searchBar}>
         <Ionicons name="search" size={18} color={colors.textSecondary} />
         <TextInput
@@ -556,7 +612,12 @@ const ManageUsersScreen = ({ route }: any) => {
         {searching ? (
           <ActivityIndicator size="small" color={colors.primary} />
         ) : search.length > 0 ? (
-          <TouchableOpacity onPress={() => { setSearch(''); fetchUsers(true); }}>
+          <TouchableOpacity
+            onPress={() => {
+              setSearch('');
+              fetchUsers(true);
+            }}
+          >
             <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
           </TouchableOpacity>
         ) : null}
@@ -570,13 +631,16 @@ const ManageUsersScreen = ({ route }: any) => {
       ) : (
         <FlatList
           data={users}
-          keyExtractor={item => item.id.toString()}
+          keyExtractor={(item) => item.id.toString()}
           contentContainerStyle={styles.listContent}
           renderItem={({ item }) => <UserCard user={item} />}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => { setRefreshing(true); fetchUsers(true); }}
+              onRefresh={() => {
+                setRefreshing(true);
+                fetchUsers(true);
+              }}
               tintColor={colors.primary}
             />
           }
@@ -588,9 +652,9 @@ const ManageUsersScreen = ({ route }: any) => {
           }}
           onEndReachedThreshold={0.3}
           ListFooterComponent={
-            loadingMore
-              ? <ActivityIndicator style={styles.listFooter} color={colors.primary} />
-              : null
+            loadingMore ? (
+              <ActivityIndicator style={styles.listFooter} color={colors.primary} />
+            ) : undefined
           }
           ListEmptyComponent={
             <View style={styles.empty}>
@@ -627,7 +691,7 @@ const ManageUsersScreen = ({ route }: any) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  centered:  { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   loadingText: { fontSize: typography.fontSize.sm, color: colors.textSecondary },
 
   searchBar: {

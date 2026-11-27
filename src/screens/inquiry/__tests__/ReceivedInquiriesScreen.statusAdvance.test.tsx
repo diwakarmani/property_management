@@ -3,6 +3,8 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import MockAdapter from 'axios-mock-adapter';
 import axiosClient from '@/api/client/axiosClient';
+import { samples } from '@/api/contract/samples';
+import { sampleErrors } from '@/api/contract/validateSample';
 import ReceivedInquiriesScreen from '../ReceivedInquiriesScreen';
 
 let mockAxios: MockAdapter;
@@ -32,28 +34,33 @@ const inquiry = {
   createdAt: '2026-06-01T10:00:00Z',
 };
 
+// Shaped like the real page response, and checked against the spec (ADR-0011).
+const receivedPage = { ...samples.inquiryPage, content: [inquiry] };
+
 describe('ReceivedInquiriesScreen — status advance UX (Bug 36)', () => {
   beforeEach(() => {
     mockAxios = new MockAdapter(axiosClient);
     mockAxios.onGet('/api/inquiries/received').reply(200, {
       success: true,
-      data: { content: [inquiry], totalElements: 1, totalPages: 1, page: 0, size: 50 },
+      data: receivedPage,
     });
   });
   afterEach(() => mockAxios.restore());
+
+  it('mocks a response the backend could send', () => {
+    expect(sampleErrors('PageResponseInquiryDTO', receivedPage)).toEqual([]);
+  });
 
   it('renders a non-interactive status badge alongside a distinct advance button', async () => {
     const Wrapper = makeWrapper();
     const screen = render(<ReceivedInquiriesScreen />, { wrapper: Wrapper });
 
-    await waitFor(() => expect(screen.getByText('NEW')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('New')).toBeTruthy());
 
-    const advanceBtn = screen.getByLabelText(
-      'Advance inquiry status from NEW to CONTACTED'
-    );
+    const advanceBtn = screen.getByLabelText('Mark as Contacted');
     expect(advanceBtn).toBeTruthy();
 
-    const statusText = screen.getByText('NEW');
+    const statusText = screen.getByText('New');
     const parent = statusText.parent;
     expect(parent?.props?.accessibilityRole).not.toBe('button');
     expect(parent?.props?.onPress).toBeUndefined();
@@ -68,14 +75,16 @@ describe('ReceivedInquiriesScreen — status advance UX (Bug 36)', () => {
     const Wrapper = makeWrapper();
     const screen = render(<ReceivedInquiriesScreen />, { wrapper: Wrapper });
 
-    await waitFor(() => expect(screen.getByText('NEW')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('New')).toBeTruthy());
 
-    fireEvent.press(
-      screen.getByLabelText('Advance inquiry status from NEW to CONTACTED')
-    );
+    fireEvent.press(screen.getByLabelText('Mark as Contacted'));
 
     await waitFor(() =>
-      expect(mockAxios.history.patch.some(r => r.url === '/api/inquiries/1/status')).toBe(true)
+      expect(
+        mockAxios.history.patch.some(
+          (r) => r.url === '/api/inquiries/1/status' && r.params?.status === 'CONTACTED',
+        ),
+      ).toBe(true),
     );
   });
 
@@ -83,9 +92,9 @@ describe('ReceivedInquiriesScreen — status advance UX (Bug 36)', () => {
     const Wrapper = makeWrapper();
     const screen = render(<ReceivedInquiriesScreen />, { wrapper: Wrapper });
 
-    await waitFor(() => expect(screen.getByText('NEW')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('New')).toBeTruthy());
 
-    try { fireEvent.press(screen.getByText('NEW')); } catch {  }
+    fireEvent.press(screen.getByText('New'));
 
     expect(mockAxios.history.patch).toHaveLength(0);
   });

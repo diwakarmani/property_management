@@ -7,11 +7,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.mithilasoftech.propertyapp",
@@ -44,6 +39,20 @@
         "expo-local-authentication",
         {
           "faceIDPermission": "PropertyApp uses Face ID to quickly and securely unlock the app for your already-signed-in account."
+        }
+      ],
+      "expo-secure-store",
+      "expo-font",
+      "expo-asset",
+      "expo-image",
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff",
+          "imageWidth": 200
         }
       ]
     ],

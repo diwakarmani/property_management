@@ -12,7 +12,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, typography, spacing } from '@/theme';
-import { AdminService, type AdminCountryDTO, type AdminStateDTO, type AdminCityDTO } from '@/api/services/admin.service';
+import {
+  AdminService,
+  type AdminCountryDTO,
+  type AdminStateDTO,
+  type AdminCityDTO,
+} from '@/api/services/admin.service';
 
 type Step = 'countries' | 'states' | 'cities';
 
@@ -33,33 +38,50 @@ const LocationBootstrapScreen = () => {
   const [importingCountry, setImportingCountry] = useState(false);
 
   const loadCountries = (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true); else setLoading(true);
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
     AdminService.getAdminCountries()
-      .then(res => setCountries((res as any).data ?? res ?? []))
-      .catch(err => console.error('Failed to load countries', err))
-      .finally(() => { setLoading(false); setRefreshing(false); });
+      .then((res) => setCountries((res as any).data ?? res ?? []))
+      .catch((err) => console.error('Failed to load countries', err))
+      .finally(() => {
+        setLoading(false);
+        setRefreshing(false);
+      });
   };
 
   const loadStates = (countryId: number, isRefresh = false) => {
-    if (isRefresh) setRefreshing(true); else setLoading(true);
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
     AdminService.getAdminStates(countryId)
-      .then(res => setStates((res as any).data ?? res ?? []))
-      .catch(err => console.error('Failed to load states', err))
-      .finally(() => { setLoading(false); setRefreshing(false); });
+      .then((res) => setStates((res as any).data ?? res ?? []))
+      .catch((err) => console.error('Failed to load states', err))
+      .finally(() => {
+        setLoading(false);
+        setRefreshing(false);
+      });
   };
 
   const loadCities = (stateId: number, isRefresh = false) => {
-    if (isRefresh) setRefreshing(true); else setLoading(true);
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
     AdminService.getAdminCities(stateId)
-      .then(res => setCities((res as any).data ?? res ?? []))
-      .catch(err => console.error('Failed to load cities', err))
-      .finally(() => { setLoading(false); setRefreshing(false); });
+      .then((res) => setCities((res as any).data ?? res ?? []))
+      .catch((err) => console.error('Failed to load cities', err))
+      .finally(() => {
+        setLoading(false);
+        setRefreshing(false);
+      });
   };
 
-  useEffect(() => { loadCountries(); }, []);
+  useEffect(() => {
+    loadCountries();
+  }, []);
 
   const handleImportCountry = () => {
-    if (!countryName.trim()) { Alert.alert('Validation', 'Enter a country name'); return; }
+    if (!countryName.trim()) {
+      Alert.alert('Validation', 'Enter a country name');
+      return;
+    }
     setImportingCountry(true);
     AdminService.importCountry(countryName.trim())
       .then(() => {
@@ -67,7 +89,7 @@ const LocationBootstrapScreen = () => {
         setCountryName('');
         loadCountries(true);
       })
-      .catch(err => Alert.alert('Error', err?.response?.data?.message ?? 'Import failed'))
+      .catch((err) => Alert.alert('Error', err?.response?.data?.message ?? 'Import failed'))
       .finally(() => setImportingCountry(false));
   };
 
@@ -78,7 +100,7 @@ const LocationBootstrapScreen = () => {
         Alert.alert('Success', 'States import started');
         loadStates(countryId, true);
       })
-      .catch(err => Alert.alert('Error', err?.response?.data?.message ?? 'Import failed'))
+      .catch((err) => Alert.alert('Error', err?.response?.data?.message ?? 'Import failed'))
       .finally(() => setActionLoading(null));
   };
 
@@ -89,7 +111,7 @@ const LocationBootstrapScreen = () => {
         Alert.alert('Success', 'Cities import started');
         if (selectedState) loadCities(selectedState.id, true);
       })
-      .catch(err => Alert.alert('Error', err?.response?.data?.message ?? 'Import failed'))
+      .catch((err) => Alert.alert('Error', err?.response?.data?.message ?? 'Import failed'))
       .finally(() => setActionLoading(null));
   };
 
@@ -98,9 +120,9 @@ const LocationBootstrapScreen = () => {
     AdminService.activateCity(cityId)
       .then(() => {
         Alert.alert('Success', 'City activation started');
-        setCities(prev => prev.map(c => c.id === cityId ? { ...c, isActive: true } : c));
+        setCities((prev) => prev.map((c) => (c.id === cityId ? { ...c, isActive: true } : c)));
       })
-      .catch(err => Alert.alert('Error', err?.response?.data?.message ?? 'Activation failed'))
+      .catch((err) => Alert.alert('Error', err?.response?.data?.message ?? 'Activation failed'))
       .finally(() => setActionLoading(null));
   };
 
@@ -129,16 +151,31 @@ const LocationBootstrapScreen = () => {
     }
   };
 
-  const Breadcrumb = () => (
+  const renderBreadcrumb = () => (
     <View style={styles.breadcrumb}>
-      <TouchableOpacity onPress={() => { setStep('countries'); setSelectedCountry(null); setSelectedState(null); }}>
-        <Text style={[styles.breadcrumbItem, step === 'countries' && styles.breadcrumbActive]}>Countries</Text>
+      <TouchableOpacity
+        onPress={() => {
+          setStep('countries');
+          setSelectedCountry(null);
+          setSelectedState(null);
+        }}
+      >
+        <Text style={[styles.breadcrumbItem, step === 'countries' && styles.breadcrumbActive]}>
+          Countries
+        </Text>
       </TouchableOpacity>
       {selectedCountry && (
         <>
           <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
-          <TouchableOpacity onPress={() => { setStep('states'); setSelectedState(null); }}>
-            <Text style={[styles.breadcrumbItem, step === 'states' && styles.breadcrumbActive]}>{selectedCountry.name}</Text>
+          <TouchableOpacity
+            onPress={() => {
+              setStep('states');
+              setSelectedState(null);
+            }}
+          >
+            <Text style={[styles.breadcrumbItem, step === 'states' && styles.breadcrumbActive]}>
+              {selectedCountry.name}
+            </Text>
           </TouchableOpacity>
         </>
       )}
@@ -162,7 +199,7 @@ const LocationBootstrapScreen = () => {
   if (step === 'countries') {
     return (
       <View style={styles.container}>
-        <Breadcrumb />
+        {renderBreadcrumb()}
 
         <View style={styles.importCard}>
           <Text style={styles.importTitle}>Import Country from OSM</Text>
@@ -183,10 +220,11 @@ const LocationBootstrapScreen = () => {
               onPress={handleImportCountry}
               disabled={importingCountry}
             >
-              {importingCountry
-                ? <ActivityIndicator size="small" color={colors.white} />
-                : <Text style={styles.importBtnText}>Import</Text>
-              }
+              {importingCountry ? (
+                <ActivityIndicator size="small" color={colors.white} />
+              ) : (
+                <Text style={styles.importBtnText}>Import</Text>
+              )}
             </TouchableOpacity>
           </View>
         </View>
@@ -194,9 +232,11 @@ const LocationBootstrapScreen = () => {
         <Text style={styles.sectionLabel}>Imported Countries ({countries.length})</Text>
         <FlatList
           data={countries}
-          keyExtractor={item => item.id.toString()}
+          keyExtractor={(item) => item.id.toString()}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadCountries(true)} />}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={() => loadCountries(true)} />
+          }
           renderItem={({ item }) => (
             <View style={styles.card}>
               <TouchableOpacity style={styles.cardMain} onPress={() => selectCountry(item)}>
@@ -214,13 +254,14 @@ const LocationBootstrapScreen = () => {
                 onPress={() => handleImportStates(item.id)}
                 disabled={actionLoading === item.id}
               >
-                {actionLoading === item.id
-                  ? <ActivityIndicator size="small" color={colors.primary} />
-                  : <>
-                      <Ionicons name="download-outline" size={14} color={colors.primary} />
-                      <Text style={styles.actionBtnText}>Import States</Text>
-                    </>
-                }
+                {actionLoading === item.id ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <>
+                    <Ionicons name="download-outline" size={14} color={colors.primary} />
+                    <Text style={styles.actionBtnText}>Import States</Text>
+                  </>
+                )}
               </TouchableOpacity>
             </View>
           )}
@@ -238,7 +279,7 @@ const LocationBootstrapScreen = () => {
   if (step === 'states') {
     return (
       <View style={styles.container}>
-        <Breadcrumb />
+        {renderBreadcrumb()}
         <View style={styles.stepHeader}>
           <TouchableOpacity style={styles.backBtn} onPress={goBack}>
             <Ionicons name="arrow-back" size={20} color={colors.primary} />
@@ -249,19 +290,29 @@ const LocationBootstrapScreen = () => {
             onPress={() => selectedCountry && handleImportStates(selectedCountry.id)}
             disabled={!selectedCountry || actionLoading === selectedCountry?.id}
           >
-            {actionLoading === selectedCountry?.id
-              ? <ActivityIndicator size="small" color={colors.white} />
-              : <Text style={styles.importAllBtnText}>Import States</Text>
-            }
+            {actionLoading === selectedCountry?.id ? (
+              <ActivityIndicator size="small" color={colors.white} />
+            ) : (
+              <Text style={styles.importAllBtnText}>Import States</Text>
+            )}
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.sectionLabel}>States in {selectedCountry?.name} ({states.length})</Text>
+        <Text style={styles.sectionLabel}>
+          States in {selectedCountry?.name} ({states.length})
+        </Text>
         <FlatList
           data={states}
-          keyExtractor={item => item.id.toString()}
+          keyExtractor={(item) => item.id.toString()}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => selectedCountry && loadStates(selectedCountry.id, true)} />}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                if (selectedCountry) loadStates(selectedCountry.id, true);
+              }}
+            />
+          }
           renderItem={({ item }) => (
             <View style={styles.card}>
               <TouchableOpacity style={styles.cardMain} onPress={() => selectState(item)}>
@@ -276,13 +327,14 @@ const LocationBootstrapScreen = () => {
                 onPress={() => handleImportCities(item.id)}
                 disabled={actionLoading === item.id}
               >
-                {actionLoading === item.id
-                  ? <ActivityIndicator size="small" color={colors.primary} />
-                  : <>
-                      <Ionicons name="download-outline" size={14} color={colors.primary} />
-                      <Text style={styles.actionBtnText}>Import Cities</Text>
-                    </>
-                }
+                {actionLoading === item.id ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <>
+                    <Ionicons name="download-outline" size={14} color={colors.primary} />
+                    <Text style={styles.actionBtnText}>Import Cities</Text>
+                  </>
+                )}
               </TouchableOpacity>
             </View>
           )}
@@ -299,7 +351,7 @@ const LocationBootstrapScreen = () => {
 
   return (
     <View style={styles.container}>
-      <Breadcrumb />
+      {renderBreadcrumb()}
       <View style={styles.stepHeader}>
         <TouchableOpacity style={styles.backBtn} onPress={goBack}>
           <Ionicons name="arrow-back" size={20} color={colors.primary} />
@@ -310,19 +362,29 @@ const LocationBootstrapScreen = () => {
           onPress={() => selectedState && handleImportCities(selectedState.id)}
           disabled={!selectedState || actionLoading === selectedState?.id}
         >
-          {actionLoading === selectedState?.id
-            ? <ActivityIndicator size="small" color={colors.white} />
-            : <Text style={styles.importAllBtnText}>Import Cities</Text>
-          }
+          {actionLoading === selectedState?.id ? (
+            <ActivityIndicator size="small" color={colors.white} />
+          ) : (
+            <Text style={styles.importAllBtnText}>Import Cities</Text>
+          )}
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.sectionLabel}>Cities in {selectedState?.name} ({cities.length})</Text>
+      <Text style={styles.sectionLabel}>
+        Cities in {selectedState?.name} ({cities.length})
+      </Text>
       <FlatList
         data={cities}
-        keyExtractor={item => item.id.toString()}
+        keyExtractor={(item) => item.id.toString()}
         contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => selectedState && loadCities(selectedState.id, true)} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              if (selectedState) loadCities(selectedState.id, true);
+            }}
+          />
+        }
         renderItem={({ item }) => (
           <View style={styles.card}>
             <View style={styles.cardMain}>
@@ -336,14 +398,18 @@ const LocationBootstrapScreen = () => {
                 </View>
               ) : (
                 <TouchableOpacity
-                  style={[styles.activateBtn, actionLoading === item.id && styles.importBtnDisabled]}
+                  style={[
+                    styles.activateBtn,
+                    actionLoading === item.id && styles.importBtnDisabled,
+                  ]}
                   onPress={() => handleActivateCity(item.id)}
                   disabled={actionLoading === item.id}
                 >
-                  {actionLoading === item.id
-                    ? <ActivityIndicator size="small" color={colors.white} />
-                    : <Text style={styles.activateBtnText}>Activate</Text>
-                  }
+                  {actionLoading === item.id ? (
+                    <ActivityIndicator size="small" color={colors.white} />
+                  ) : (
+                    <Text style={styles.activateBtnText}>Activate</Text>
+                  )}
                 </TouchableOpacity>
               )}
             </View>
@@ -397,8 +463,17 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 3,
   },
-  importTitle: { fontSize: typography.fontSize.md, fontWeight: typography.fontWeight.semibold, color: colors.text },
-  importHint: { fontSize: typography.fontSize.xs, color: colors.textSecondary, marginTop: 2, marginBottom: spacing.xs },
+  importTitle: {
+    fontSize: typography.fontSize.md,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.text,
+  },
+  importHint: {
+    fontSize: typography.fontSize.xs,
+    color: colors.textSecondary,
+    marginTop: 2,
+    marginBottom: spacing.xs,
+  },
   importRow: { flexDirection: 'row', gap: spacing.sm },
   importInput: {
     flex: 1,
@@ -425,7 +500,11 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   importBtnDisabled: { opacity: 0.6 },
-  importBtnText: { color: colors.white, fontWeight: typography.fontWeight.bold, fontSize: typography.fontSize.sm },
+  importBtnText: {
+    color: colors.white,
+    fontWeight: typography.fontWeight.bold,
+    fontSize: typography.fontSize.sm,
+  },
 
   sectionLabel: {
     fontSize: typography.fontSize.sm,
@@ -468,7 +547,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cardInfo: { flex: 1 },
-  cardName: { fontSize: typography.fontSize.md, fontWeight: typography.fontWeight.semibold, color: colors.text },
+  cardName: {
+    fontSize: typography.fontSize.md,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.text,
+  },
   cardSub: { fontSize: typography.fontSize.sm, color: colors.textSecondary, marginTop: 2 },
   actionBtn: {
     flexDirection: 'row',
@@ -478,7 +561,11 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
     paddingTop: 0,
   },
-  actionBtnText: { fontSize: typography.fontSize.sm, color: colors.primary, fontWeight: typography.fontWeight.semibold },
+  actionBtnText: {
+    fontSize: typography.fontSize.sm,
+    color: colors.primary,
+    fontWeight: typography.fontWeight.semibold,
+  },
 
   stepHeader: {
     flexDirection: 'row',
@@ -488,7 +575,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   backBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  backBtnText: { color: colors.primary, fontWeight: typography.fontWeight.semibold, fontSize: typography.fontSize.sm },
+  backBtnText: {
+    color: colors.primary,
+    fontWeight: typography.fontWeight.semibold,
+    fontSize: typography.fontSize.sm,
+  },
   importAllBtn: {
     backgroundColor: colors.primary,
     paddingHorizontal: spacing.md,
@@ -502,10 +593,23 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 3,
   },
-  importAllBtnText: { color: colors.white, fontWeight: typography.fontWeight.semibold, fontSize: typography.fontSize.sm },
+  importAllBtnText: {
+    color: colors.white,
+    fontWeight: typography.fontWeight.semibold,
+    fontSize: typography.fontSize.sm,
+  },
 
-  activeTag: { backgroundColor: colors.successSurface, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
-  activeTagText: { fontSize: 11, color: colors.success, fontWeight: typography.fontWeight.semibold },
+  activeTag: {
+    backgroundColor: colors.successSurface,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  activeTagText: {
+    fontSize: 11,
+    color: colors.success,
+    fontWeight: typography.fontWeight.semibold,
+  },
   activateBtn: {
     backgroundColor: colors.primary,
     paddingHorizontal: spacing.sm,
@@ -519,7 +623,11 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
-  activateBtnText: { color: colors.white, fontSize: 12, fontWeight: typography.fontWeight.semibold },
+  activateBtnText: {
+    color: colors.white,
+    fontSize: 12,
+    fontWeight: typography.fontWeight.semibold,
+  },
 });
 
 export default LocationBootstrapScreen;

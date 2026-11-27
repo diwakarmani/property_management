@@ -4,7 +4,11 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import PropertyDetailScreen from '../index';
 import { usePropertyQuery, useRevealContactMutation } from '@/api/hooks/useProperties';
-import { useFavoriteCheckQuery, useAddFavoriteMutation, useRemoveFavoriteMutation } from '@/api/hooks/useFavorites';
+import {
+  useFavoriteCheckQuery,
+  useAddFavoriteMutation,
+  useRemoveFavoriteMutation,
+} from '@/api/hooks/useFavorites';
 import { useRealtorProfileQuery } from '@/api/hooks/useStats';
 
 jest.mock('@react-navigation/native', () => ({
@@ -12,7 +16,7 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
   useFocusEffect: jest.fn(),
 }));
-jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
+jest.mock('react-redux', () => ({ useSelector: jest.fn(), useDispatch: () => jest.fn() }));
 jest.mock('@/api/hooks/useProperties', () => ({
   usePropertyQuery: jest.fn(),
   useRevealContactMutation: jest.fn(),
@@ -60,9 +64,11 @@ const BASE_PROPERTY = {
 };
 
 const setupMocks = (propertyOverrides: object = {}) => {
-  (useSelector as unknown as jest.Mock).mockImplementation((selector: any) => selector({
-    auth: { user: { roles: ['BUYER'] } },
-  }));
+  (useSelector as unknown as jest.Mock).mockImplementation((selector: any) =>
+    selector({
+      auth: { isAuthenticated: true, user: { roles: ['BUYER'] } },
+    }),
+  );
   (useRoute as jest.Mock).mockReturnValue({ params: { id: 5 } });
   (useNavigation as jest.Mock).mockReturnValue({ navigate: jest.fn(), goBack: jest.fn() });
   (useFavoriteCheckQuery as jest.Mock).mockReturnValue({ data: false, isLoading: false });
@@ -93,9 +99,15 @@ describe('PropertyDetailScreen — gallery primary-image ordering (Bug 8)', () =
     });
     const screen = render(<PropertyDetailScreen />);
 
-    expect(screen.getByTestId('galleryImage-0').props.source.uri).toBe('https://example.com/second.jpg');
-    expect(screen.getByTestId('galleryImage-1').props.source.uri).toBe('https://example.com/first.jpg');
-    expect(screen.getByTestId('galleryImage-2').props.source.uri).toBe('https://example.com/third.jpg');
+    expect(screen.getByTestId('galleryImage-0').props.source.uri).toBe(
+      'https://example.com/second.jpg',
+    );
+    expect(screen.getByTestId('galleryImage-1').props.source.uri).toBe(
+      'https://example.com/first.jpg',
+    );
+    expect(screen.getByTestId('galleryImage-2').props.source.uri).toBe(
+      'https://example.com/third.jpg',
+    );
   });
 
   it('preserves order when the primary image is already first', () => {
@@ -116,6 +128,8 @@ describe('PropertyDetailScreen — gallery primary-image ordering (Bug 8)', () =
     setupMocks({ primaryImageUrl: 'https://example.com/only.jpg', images: [] });
     const screen = render(<PropertyDetailScreen />);
 
-    expect(screen.getByTestId('galleryImage-0').props.source.uri).toBe('https://example.com/only.jpg');
+    expect(screen.getByTestId('galleryImage-0').props.source.uri).toBe(
+      'https://example.com/only.jpg',
+    );
   });
 });

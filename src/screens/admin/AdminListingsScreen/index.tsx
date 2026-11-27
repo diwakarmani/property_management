@@ -9,47 +9,54 @@ import {
   Alert,
   ActivityIndicator,
   RefreshControl,
-  SafeAreaView,
   TextInput,
   Modal,
   ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { colors, typography, spacing } from '@/theme';
-import { AdminService } from '@/api/services/admin.service';
+import { AdminService, type AgentSummaryDTO } from '@/api/services/admin.service';
+import AgentPickerModal from '@/components/admin/AgentPickerModal';
 import type { PropertyDTO } from '@/api/types/property.types';
+import { cardImageOf } from '@/utils/helpers/cardImage';
 import { formatPrice } from '@/utils/helpers/formatPrice';
+import { useSheetBottomPadding } from '@/hooks/useSheetBottomPadding';
 
 const TABS = [
-  { key: 'ALL',                label: 'All',       icon: 'apps-outline',            color: colors.textSecondary },
-  { key: 'PENDING_APPROVAL',   label: 'Pending',   icon: 'time-outline',            color: colors.warning },
-  { key: 'ACTIVE',             label: 'Active',    icon: 'checkmark-circle-outline',color: colors.success },
-  { key: 'DELETION_REQUESTED', label: 'Deleted',   icon: 'trash-outline',           color: '#E67E22' },
-  { key: 'REJECTED',           label: 'Rejected',  icon: 'close-circle-outline',    color: colors.error },
-  { key: 'SOLD',               label: 'Sold',      icon: 'cash-outline',            color: colors.info },
-  { key: 'RENTED',             label: 'Rented',    icon: 'key-outline',             color: colors.primary },
+  { key: 'ALL', label: 'All', icon: 'apps-outline', color: colors.textSecondary },
+  { key: 'PENDING_APPROVAL', label: 'Pending', icon: 'time-outline', color: colors.warning },
+  { key: 'ACTIVE', label: 'Active', icon: 'checkmark-circle-outline', color: colors.success },
+  { key: 'DELETION_REQUESTED', label: 'Deleted', icon: 'trash-outline', color: '#E67E22' },
+  { key: 'REJECTED', label: 'Rejected', icon: 'close-circle-outline', color: colors.error },
+  { key: 'SOLD', label: 'Sold', icon: 'cash-outline', color: colors.info },
+  { key: 'RENTED', label: 'Rented', icon: 'key-outline', color: colors.primary },
 ] as const;
 
-type TabKey = typeof TABS[number]['key'];
+type TabKey = (typeof TABS)[number]['key'];
 
 export const normalizeAdminListingStatus = (status?: string): TabKey =>
-  TABS.some((tab) => tab.key === status) ? status as TabKey : 'PENDING_APPROVAL';
+  TABS.some((tab) => tab.key === status) ? (status as TabKey) : 'PENDING_APPROVAL';
 
 const statusConfig: Record<string, { label: string; bg: string; fg: string }> = {
-  PENDING_APPROVAL:   { label: 'Pending',     bg: colors.warningSurface,      fg: colors.warning },
-  ACTIVE:             { label: 'Active',      bg: colors.successSurface,      fg: colors.success },
-  REJECTED:           { label: 'Rejected',    bg: colors.errorSurface,        fg: colors.error   },
-  DELETION_REQUESTED: { label: 'Deleted',      bg: '#FDF2E9',                  fg: '#E67E22'      },
-  DRAFT:              { label: 'Draft',       bg: colors.backgroundSecondary, fg: colors.textSecondary },
-  SOLD:               { label: 'Sold',        bg: colors.infoSurface,         fg: colors.info    },
-  RENTED:             { label: 'Rented',      bg: colors.primarySurface,      fg: colors.primary },
-  INACTIVE:           { label: 'Inactive',    bg: colors.backgroundSecondary, fg: colors.textLight },
+  PENDING_APPROVAL: { label: 'Pending', bg: colors.warningSurface, fg: colors.warning },
+  ACTIVE: { label: 'Active', bg: colors.successSurface, fg: colors.success },
+  REJECTED: { label: 'Rejected', bg: colors.errorSurface, fg: colors.error },
+  DELETION_REQUESTED: { label: 'Deleted', bg: '#FDF2E9', fg: '#E67E22' },
+  DRAFT: { label: 'Draft', bg: colors.backgroundSecondary, fg: colors.textSecondary },
+  SOLD: { label: 'Sold', bg: colors.infoSurface, fg: colors.info },
+  RENTED: { label: 'Rented', bg: colors.primarySurface, fg: colors.primary },
+  INACTIVE: { label: 'Inactive', bg: colors.backgroundSecondary, fg: colors.textLight },
 };
 
 const StatusBadge = ({ status }: { status: string }) => {
-  const cfg = statusConfig[status] ?? { label: status, bg: colors.backgroundSecondary, fg: colors.textSecondary };
+  const cfg = statusConfig[status] ?? {
+    label: status,
+    bg: colors.backgroundSecondary,
+    fg: colors.textSecondary,
+  };
   return (
     <View style={[badgeStyles.wrap, { backgroundColor: cfg.bg }]}>
       <Text style={[badgeStyles.text, { color: cfg.fg }]}>{cfg.label}</Text>
@@ -71,6 +78,7 @@ const RejectModal = ({
   onCancel: () => void;
   onConfirm: (reason: string) => void;
 }) => {
+  const sheetPad = useSheetBottomPadding(spacing.lg);
   const [reason, setReason] = useState('');
 
   const handleConfirm = () => {
@@ -81,9 +89,9 @@ const RejectModal = ({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
       <View style={modalStyles.overlay}>
-        <View style={modalStyles.sheet}>
+        <View style={[modalStyles.sheet, sheetPad]}>
           <Text style={modalStyles.title}>Reject Listing</Text>
-          <Text style={modalStyles.subtitle}>Provide a reason for the owner/realtor (optional)</Text>
+          <Text style={modalStyles.subtitle}>Give a reason the agent will see (optional)</Text>
           <TextInput
             style={modalStyles.input}
             placeholder="e.g. Incomplete details, unclear photos..."
@@ -149,7 +157,11 @@ const modalStyles = StyleSheet.create({
     backgroundColor: colors.backgroundSecondary,
     alignItems: 'center',
   },
-  cancelText: { fontSize: typography.fontSize.sm, color: colors.textSecondary, fontWeight: typography.fontWeight.semibold },
+  cancelText: {
+    fontSize: typography.fontSize.sm,
+    color: colors.textSecondary,
+    fontWeight: typography.fontWeight.semibold,
+  },
   confirmBtn: {
     flex: 1,
     paddingVertical: spacing.md,
@@ -157,7 +169,11 @@ const modalStyles = StyleSheet.create({
     backgroundColor: colors.error,
     alignItems: 'center',
   },
-  confirmText: { fontSize: typography.fontSize.sm, color: colors.white, fontWeight: typography.fontWeight.semibold },
+  confirmText: {
+    fontSize: typography.fontSize.sm,
+    color: colors.white,
+    fontWeight: typography.fontWeight.semibold,
+  },
 });
 
 export const PropertyCard = ({
@@ -168,6 +184,7 @@ export const PropertyCard = ({
   onRejectDeletion,
   onToggleFeatured,
   onToggleVerified,
+  onReassign,
   onPress,
   approvePending,
   rejectPending,
@@ -183,6 +200,8 @@ export const PropertyCard = ({
   onRejectDeletion: () => void;
   onToggleFeatured: () => void;
   onToggleVerified: () => void;
+  /** Move the listing to another agent (ADR-0004/0005). */
+  onReassign?: () => void;
   onPress?: () => void;
   approvePending: boolean;
   rejectPending: boolean;
@@ -196,10 +215,9 @@ export const PropertyCard = ({
 
   return (
     <TouchableOpacity style={cardStyles.card} activeOpacity={0.85} onPress={onPress}>
-
       <View style={cardStyles.imageWrap}>
-        {property.primaryImageUrl ? (
-          <Image source={{ uri: property.primaryImageUrl }} style={cardStyles.image} />
+        {cardImageOf(property) ? (
+          <Image source={{ uri: cardImageOf(property) }} style={cardStyles.image} />
         ) : (
           <View style={cardStyles.noImage}>
             <Ionicons name="image-outline" size={32} color={colors.border} />
@@ -218,24 +236,32 @@ export const PropertyCard = ({
 
       <View style={cardStyles.body}>
         <Text style={cardStyles.price}>{formatPrice(property.price)}</Text>
-        <Text style={cardStyles.title} numberOfLines={2}>{property.title}</Text>
+        <Text style={cardStyles.title} numberOfLines={2}>
+          {property.title}
+        </Text>
         <View style={cardStyles.locationRow}>
           <Ionicons name="location-outline" size={12} color={colors.textSecondary} />
           <Text style={cardStyles.location} numberOfLines={1}>
-            {property.locality}, {property.city}
+            {[property.locality, property.city].filter(Boolean).join(', ')}
           </Text>
         </View>
         <View style={cardStyles.ownerRow}>
-          <Ionicons name={property.ownerIsRealtor ? 'briefcase-outline' : 'person-outline'} size={12} color={colors.textSecondary} />
+          <Ionicons
+            name={property.ownerIsRealtor ? 'briefcase-outline' : 'person-outline'}
+            size={12}
+            color={colors.textSecondary}
+          />
           <Text style={cardStyles.owner} numberOfLines={1}>
-            {property.ownerName} · {property.ownerIsRealtor ? 'Realtor' : 'Owner'}
+            {property.ownerName} · {property.ownerIsRealtor ? 'Agent' : 'Owner'}
           </Text>
         </View>
 
         {property.rejectionReason ? (
           <View style={cardStyles.rejectionRow}>
             <Ionicons name="alert-circle-outline" size={12} color={colors.error} />
-            <Text style={cardStyles.rejectionText} numberOfLines={2}>{property.rejectionReason}</Text>
+            <Text style={cardStyles.rejectionText} numberOfLines={2}>
+              {property.rejectionReason}
+            </Text>
           </View>
         ) : null}
 
@@ -324,6 +350,16 @@ export const PropertyCard = ({
               />
             )}
           </TouchableOpacity>
+          {onReassign && (
+            <TouchableOpacity
+              style={cardStyles.iconBtn}
+              onPress={onReassign}
+              accessibilityRole="button"
+              accessibilityLabel="Reassign to another agent"
+            >
+              <Ionicons name="swap-horizontal" size={16} color={colors.textSecondary} />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     </TouchableOpacity>
@@ -365,11 +401,23 @@ const cardStyles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 8,
   },
-  featuredText: { fontSize: typography.fontSize.xs, color: colors.warning, fontWeight: typography.fontWeight.semibold },
+  featuredText: {
+    fontSize: typography.fontSize.xs,
+    color: colors.warning,
+    fontWeight: typography.fontWeight.semibold,
+  },
 
   body: { padding: spacing.md, gap: spacing.xs },
-  price: { fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.bold, color: colors.primary },
-  title: { fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.semibold, color: colors.text },
+  price: {
+    fontSize: typography.fontSize.lg,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.primary,
+  },
+  title: {
+    fontSize: typography.fontSize.sm,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.text,
+  },
   locationRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   location: { fontSize: typography.fontSize.xs, color: colors.textSecondary, flex: 1 },
   ownerRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -396,9 +444,17 @@ const cardStyles = StyleSheet.create({
     borderRadius: 10,
   },
   approveBtn: { backgroundColor: colors.success },
-  approveBtnText: { fontSize: typography.fontSize.sm, color: colors.white, fontWeight: typography.fontWeight.semibold },
+  approveBtnText: {
+    fontSize: typography.fontSize.sm,
+    color: colors.white,
+    fontWeight: typography.fontWeight.semibold,
+  },
   rejectBtn: { backgroundColor: colors.errorSurface, borderWidth: 1, borderColor: colors.error },
-  rejectBtnText: { fontSize: typography.fontSize.sm, color: colors.error, fontWeight: typography.fontWeight.semibold },
+  rejectBtnText: {
+    fontSize: typography.fontSize.sm,
+    color: colors.error,
+    fontWeight: typography.fontWeight.semibold,
+  },
   iconBtn: {
     width: 36,
     height: 36,
@@ -416,11 +472,33 @@ const AdminListingsScreen = ({ route }: any) => {
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<TabKey>(() =>
-    normalizeAdminListingStatus(route?.params?.status)
+    normalizeAdminListingStatus(route?.params?.status),
   );
   const [page, setPage] = useState(0);
   const [rejectTargetId, setRejectTargetId] = useState<number | null>(null);
   const [rejectDeletionTargetId, setRejectDeletionTargetId] = useState<number | null>(null);
+  const [reassignTarget, setReassignTarget] = useState<PropertyDTO | null>(null);
+  const reassign = (property: PropertyDTO, agent: AgentSummaryDTO) =>
+    Alert.alert(
+      `Move to ${agent.name}?`,
+      `"${property.title}" and its enquiries move from ${property.ownerName ?? 'its agent'} to ${agent.name}.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Move listing',
+          onPress: () => {
+            AdminService.reassignListing(property.id, agent.id as number)
+              .then(() => {
+                setReassignTarget(null);
+                void refetch();
+              })
+              .catch((err) =>
+                Alert.alert('Not moved', err?.response?.data?.message ?? 'Please try again.'),
+              );
+          },
+        },
+      ],
+    );
 
   useEffect(() => {
     if (!route?.params?.status) return;
@@ -506,12 +584,15 @@ const AdminListingsScreen = ({ route }: any) => {
     },
   });
 
-  const handleApprove = useCallback((id: number) => {
-    Alert.alert('Approve Listing', 'Set this listing as active and visible to buyers?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Approve', onPress: () => approveMutation.mutate(id) },
-    ]);
-  }, [approveMutation]);
+  const handleApprove = useCallback(
+    (id: number) => {
+      Alert.alert('Approve Listing', 'Set this listing as active and visible to buyers?', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Approve', onPress: () => approveMutation.mutate(id) },
+      ]);
+    },
+    [approveMutation],
+  );
 
   const properties: PropertyDTO[] = data?.content ?? [];
   const totalElements = data?.totalElements ?? 0;
@@ -521,8 +602,11 @@ const AdminListingsScreen = ({ route }: any) => {
   // fired for. Matching on the mutation's own `variables` (the id it was called with) keeps
   // e.g. toggling "featured" on one row from lighting up the Approve spinner on every row.
   const isPendingForId = (
-    mutation: { isPending: boolean; variables: number | { id: number; reason: string } | undefined },
-    id: number
+    mutation: {
+      isPending: boolean;
+      variables: number | { id: number; reason: string } | undefined;
+    },
+    id: number,
   ) => {
     if (!mutation.isPending) return false;
     const variables = mutation.variables;
@@ -538,7 +622,6 @@ const AdminListingsScreen = ({ route }: any) => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
           <Ionicons name="arrow-back" size={20} color={colors.text} />
@@ -579,9 +662,7 @@ const AdminListingsScreen = ({ route }: any) => {
                 size={13}
                 color={active ? tab.color : colors.textLight}
               />
-              <Text style={[styles.chipLabel, active && { color: tab.color }]}>
-                {tab.label}
-              </Text>
+              <Text style={[styles.chipLabel, active && { color: tab.color }]}>{tab.label}</Text>
             </TouchableOpacity>
           );
         })}
@@ -625,13 +706,18 @@ const AdminListingsScreen = ({ route }: any) => {
                   `Mark "${item.title}" as inactive? This cannot be undone without admin action.`,
                   [
                     { text: 'Cancel', style: 'cancel' },
-                    { text: 'Approve', style: 'destructive', onPress: () => approveDeletionMutation.mutate(item.id) },
-                  ]
+                    {
+                      text: 'Approve',
+                      style: 'destructive',
+                      onPress: () => approveDeletionMutation.mutate(item.id),
+                    },
+                  ],
                 );
               }}
               onRejectDeletion={() => setRejectDeletionTargetId(item.id)}
               onToggleFeatured={() => featuredMutation.mutate(item.id)}
               onToggleVerified={() => verifiedMutation.mutate(item.id)}
+              onReassign={() => setReassignTarget(item)}
               onPress={() => (navigation as any).navigate('PropertyDetail', { id: item.id })}
               approvePending={isPendingForId(approveMutation, item.id)}
               rejectPending={isPendingForId(rejectMutation, item.id)}
@@ -642,7 +728,12 @@ const AdminListingsScreen = ({ route }: any) => {
             />
           )}
           refreshControl={
-            <RefreshControl refreshing={isFetching && !isLoading} onRefresh={() => refetch()} />
+            <RefreshControl
+              refreshing={isFetching && !isLoading}
+              onRefresh={() => {
+                void refetch();
+              }}
+            />
           }
           contentContainerStyle={styles.list}
           ListFooterComponent={
@@ -653,18 +744,28 @@ const AdminListingsScreen = ({ route }: any) => {
                   disabled={page === 0}
                   onPress={() => setPage((p) => Math.max(0, p - 1))}
                 >
-                  <Ionicons name="chevron-back" size={16} color={page === 0 ? colors.textLight : colors.primary} />
+                  <Ionicons
+                    name="chevron-back"
+                    size={16}
+                    color={page === 0 ? colors.textLight : colors.primary}
+                  />
                 </TouchableOpacity>
-                <Text style={styles.pageInfo}>Page {page + 1} of {totalPages}</Text>
+                <Text style={styles.pageInfo}>
+                  Page {page + 1} of {totalPages}
+                </Text>
                 <TouchableOpacity
                   style={[styles.pageBtn, page >= totalPages - 1 && styles.pageBtnDisabled]}
                   disabled={page >= totalPages - 1}
                   onPress={() => setPage((p) => p + 1)}
                 >
-                  <Ionicons name="chevron-forward" size={16} color={page >= totalPages - 1 ? colors.textLight : colors.primary} />
+                  <Ionicons
+                    name="chevron-forward"
+                    size={16}
+                    color={page >= totalPages - 1 ? colors.textLight : colors.primary}
+                  />
                 </TouchableOpacity>
               </View>
-            ) : null
+            ) : undefined
           }
         />
       )}
@@ -687,6 +788,14 @@ const AdminListingsScreen = ({ route }: any) => {
             rejectDeletionMutation.mutate({ id: rejectDeletionTargetId, reason });
           }
         }}
+      />
+
+      <AgentPickerModal
+        visible={reassignTarget !== null}
+        excludeId={reassignTarget?.ownerId}
+        title={`Move "${reassignTarget?.title ?? ''}" to`}
+        onCancel={() => setReassignTarget(null)}
+        onPick={(agent) => reassignTarget && reassign(reassignTarget, agent)}
       />
     </SafeAreaView>
   );
@@ -725,7 +834,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2,
   },
-  countText: { fontSize: typography.fontSize.xs, color: colors.white, fontWeight: typography.fontWeight.bold },
+  countText: {
+    fontSize: typography.fontSize.xs,
+    color: colors.white,
+    fontWeight: typography.fontWeight.bold,
+  },
 
   chipScroll: {
     backgroundColor: colors.surface,
@@ -775,9 +888,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySurface,
     borderRadius: 12,
   },
-  retryText: { fontSize: typography.fontSize.sm, color: colors.primary, fontWeight: typography.fontWeight.semibold },
-  emptyTitle: { fontSize: typography.fontSize.md, fontWeight: typography.fontWeight.semibold, color: colors.text },
-  emptySubtitle: { fontSize: typography.fontSize.sm, color: colors.textSecondary, textAlign: 'center' },
+  retryText: {
+    fontSize: typography.fontSize.sm,
+    color: colors.primary,
+    fontWeight: typography.fontWeight.semibold,
+  },
+  emptyTitle: {
+    fontSize: typography.fontSize.md,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.text,
+  },
+  emptySubtitle: {
+    fontSize: typography.fontSize.sm,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
 
   pagination: {
     flexDirection: 'row',

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Animated, StyleSheet } from 'react-native';
 import { colors } from '@/theme';
 
@@ -9,22 +9,18 @@ interface SkeletonProps {
 }
 
 const Skeleton: React.FC<SkeletonProps> = ({ width = '100%', height = 20, style }) => {
-  const opacity = useRef(new Animated.Value(0.3)).current;
+  const opacity = useState(() => new Animated.Value(0.3))[0];
 
   useEffect(() => {
     Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, { toValue: 1, duration: 800, useNativeDriver: true }),
         Animated.timing(opacity, { toValue: 0.3, duration: 800, useNativeDriver: true }),
-      ])
+      ]),
     ).start();
   }, []);
 
-  return (
-    <Animated.View
-      style={[styles.skeleton, { width, height, opacity }, style]}
-    />
-  );
+  return <Animated.View style={[styles.skeleton, { width, height, opacity }, style]} />;
 };
 
 const styles = StyleSheet.create({

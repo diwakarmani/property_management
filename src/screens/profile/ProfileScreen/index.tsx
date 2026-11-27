@@ -1,12 +1,27 @@
 import React, { useCallback, useRef } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert, Linking, Switch } from 'react-native';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+  Alert,
+  Linking,
+  Switch,
+} from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
-import { logout, clearActiveRoleAndReselect, fetchUser, enableBiometric, disableBiometric } from '@/store/slices/authSlice';
-import { getAvailableRoles } from '@/utils/roleUtils';
-import { formatBiometricLabel } from '@/utils/biometric/biometricService';
+import {
+  logout,
+  clearActiveRoleAndReselect,
+  fetchUser,
+  enableBiometric,
+  disableBiometric,
+} from '@/store/slices/authSlice';
+import { getAvailableRoles, pickRoleKey, ROLE_META } from '@/utils/roleUtils';
+import { biometricToggleLabel } from '@/utils/biometric/biometricService';
 import { colors, typography, spacing } from '@/theme';
 import type { AppDispatch, RootState } from '@/store';
 
@@ -41,14 +56,21 @@ const infoRowStyles = StyleSheet.create({
   },
   text: { flex: 1 },
   label: { fontSize: typography.fontSize.xs, color: colors.textSecondary },
-  value: { fontSize: typography.fontSize.md, color: colors.text, fontWeight: typography.fontWeight.medium, marginTop: 1 },
+  value: {
+    fontSize: typography.fontSize.md,
+    color: colors.text,
+    fontWeight: typography.fontWeight.medium,
+    marginTop: 1,
+  },
 });
 
 const PROFILE_STALE_MS = 30_000;
 
 const ProfileScreen = ({ navigation }: any) => {
   const dispatch = useDispatch<AppDispatch>();
-  const { user, biometricSupported, biometricEnabled, biometricTypes } = useSelector((state: RootState) => state.auth);
+  const { user, activeRole, biometricSupported, biometricEnabled, biometricTypes } = useSelector(
+    (state: RootState) => state.auth,
+  );
   const lastFetchRef = useRef<number>(0);
 
   // Refresh from DB on screen focus so edits in ChangeContactScreen / EditProfileScreen
@@ -61,7 +83,7 @@ const ProfileScreen = ({ navigation }: any) => {
         lastFetchRef.current = now;
         dispatch(fetchUser());
       }
-    }, [dispatch])
+    }, [dispatch]),
   );
 
   const handleLogout = () => {
@@ -73,43 +95,42 @@ const ProfileScreen = ({ navigation }: any) => {
 
   const handleHelpSupport = () => {
     const emailAddress = 'support@propertyapp.com';
-    Alert.alert(
-      'Help & Support',
-      'Need help? Reach out to us and we\'ll get back to you shortly.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Email Us',
-          onPress: () =>
-            Linking.openURL(`mailto:${emailAddress}?subject=Help%20%26%20Support`).catch(() =>
-              Alert.alert('Email Us', `Send an email to:\n${emailAddress}`)
-            ),
-        },
-      ]
-    );
+    Alert.alert('Help & Support', "Need help? Reach out to us and we'll get back to you shortly.", [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Email Us',
+        onPress: () =>
+          Linking.openURL(`mailto:${emailAddress}?subject=Help%20%26%20Support`).catch(() =>
+            Alert.alert('Email Us', `Send an email to:\n${emailAddress}`),
+          ),
+      },
+    ]);
   };
 
   const openNotifications = () => {
     navigation.navigate('Notifications');
   };
 
-  const initials = [user?.firstName?.[0], user?.lastName?.[0]].filter(Boolean).join('').toUpperCase() || '?';
+  const initials =
+    [user?.firstName?.[0], user?.lastName?.[0]].filter(Boolean).join('').toUpperCase() || '?';
 
   const isBuyer = user?.roles?.includes('BUYER') ?? false;
+  const canApplyAsAgent =
+    isBuyer && !user?.roles?.includes('REALTOR') && !user?.roles?.includes('SUPER_ADMIN');
   const isMultiRole = getAvailableRoles(user?.roles).length > 1;
+  // The badge names the view in use, not the first role the server lists (S18).
+  const badgeLabel = user?.roles?.length
+    ? ROLE_META[activeRole ?? pickRoleKey(user.roles)].label
+    : null;
 
   const handleSwitchRole = () => {
-    Alert.alert(
-      'Switch Role',
-      'This will take you back to the role selection screen.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Switch',
-          onPress: () => dispatch(clearActiveRoleAndReselect()),
-        },
-      ]
-    );
+    Alert.alert('Switch Role', 'This will take you back to the role selection screen.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Switch',
+        onPress: () => dispatch(clearActiveRoleAndReselect()),
+      },
+    ]);
   };
 
   const handleToggleBiometric = (value: boolean) => {
@@ -124,12 +145,57 @@ const ProfileScreen = ({ navigation }: any) => {
     {
       title: 'Account',
       items: [
-        { icon: 'create-outline',        label: 'Edit Profile',    onPress: () => navigation.navigate('EditProfile'),                                              color: colors.primary },
-        { icon: 'call-outline',          label: 'Change Phone',    onPress: () => navigation.navigate('ChangeContact', { contactType: 'phone' }),                  color: '#0891B2' },
-        { icon: 'mail-outline',          label: 'Change Email',    onPress: () => navigation.navigate('ChangeContact', { contactType: 'email' }),                  color: '#7C3AED' },
-        { icon: 'lock-closed-outline',   label: 'Change Password', onPress: () => navigation.navigate('ChangePassword'),                                           color: '#8B5CF6' },
-        { icon: 'location-outline',      label: 'My Addresses',    onPress: () => navigation.navigate('Addresses'),                                                color: '#2980B9' },
-        ...(isBuyer ? [{ icon: 'chatbubbles-outline', label: 'My Inquiries', onPress: () => navigation.navigate('SentInquiries'), color: '#0891B2' }] : []),
+        {
+          icon: 'create-outline',
+          label: 'Edit Profile',
+          onPress: () => navigation.navigate('EditProfile'),
+          color: colors.primary,
+        },
+        {
+          icon: 'call-outline',
+          label: 'Change Phone',
+          onPress: () => navigation.navigate('ChangeContact', { contactType: 'phone' }),
+          color: '#0891B2',
+        },
+        {
+          icon: 'mail-outline',
+          label: 'Change Email',
+          onPress: () => navigation.navigate('ChangeContact', { contactType: 'email' }),
+          color: '#7C3AED',
+        },
+        {
+          icon: 'lock-closed-outline',
+          label: 'Change Password',
+          onPress: () => navigation.navigate('ChangePassword'),
+          color: '#8B5CF6',
+        },
+        {
+          icon: 'location-outline',
+          label: 'My Addresses',
+          onPress: () => navigation.navigate('Addresses'),
+          color: '#2980B9',
+        },
+        ...(isBuyer
+          ? [
+              {
+                icon: 'chatbubbles-outline',
+                label: 'My Inquiries',
+                onPress: () => navigation.navigate('SentInquiries'),
+                color: '#0891B2',
+              },
+            ]
+          : []),
+        // Buyers can apply to become agents (ADR-0004, ADR-0008); admins and agents cannot.
+        ...(canApplyAsAgent
+          ? [
+              {
+                icon: 'briefcase-outline',
+                label: 'Become an agent',
+                onPress: () => navigation.navigate('AgentApplication'),
+                color: colors.primary,
+              },
+            ]
+          : []),
       ],
     },
     {
@@ -138,23 +204,43 @@ const ProfileScreen = ({ navigation }: any) => {
         // Only shown on devices with enrolled biometric hardware. Toggling on
         // requires a real successful scan (enableBiometric.rejected leaves
         // biometricEnabled false), so a bare tap can't silently flip it on.
-        ...(biometricSupported ? [{
-          icon: 'finger-print-outline',
-          label: `${formatBiometricLabel(biometricTypes)} Unlock`,
-          color: '#16A34A',
-          toggle: true,
-          value: biometricEnabled,
-          onToggle: handleToggleBiometric,
-        }] : []),
-        { icon: 'notifications-outline', label: 'Notifications', onPress: openNotifications, color: '#F39C12' },
-        { icon: 'help-circle-outline',   label: 'Help & Support', onPress: handleHelpSupport,                         color: '#27AE60' },
+        ...(biometricSupported
+          ? [
+              {
+                icon: 'finger-print-outline',
+                label: biometricToggleLabel(biometricTypes),
+                color: '#16A34A',
+                toggle: true,
+                value: biometricEnabled,
+                onToggle: handleToggleBiometric,
+              },
+            ]
+          : []),
+        {
+          icon: 'notifications-outline',
+          label: 'Notifications',
+          onPress: openNotifications,
+          color: '#F39C12',
+        },
+        {
+          icon: 'help-circle-outline',
+          label: 'Help & Support',
+          onPress: handleHelpSupport,
+          color: '#27AE60',
+        },
+        // Store requirement: people can delete their account in the app (ADR-0008).
+        {
+          icon: 'trash-outline',
+          label: 'Delete account',
+          onPress: () => navigation.navigate('DeleteAccount'),
+          color: colors.error,
+        },
       ],
     },
   ];
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-
       <LinearGradient
         colors={[colors.primary, colors.gradientMid, colors.gradientEnd]}
         start={{ x: 0, y: 0 }}
@@ -164,11 +250,13 @@ const ProfileScreen = ({ navigation }: any) => {
         <View style={styles.avatarWrap}>
           <Text style={styles.avatarText}>{initials}</Text>
         </View>
-        <Text style={styles.heroName}>{user?.firstName} {user?.lastName}</Text>
+        <Text style={styles.heroName}>
+          {user?.firstName} {user?.lastName}
+        </Text>
         <Text style={styles.heroEmail}>{user?.email}</Text>
-        {user?.roles?.[0] && (
-          <View style={styles.roleBadge}>
-            <Text style={styles.roleBadgeText}>{user.roles[0].replace(/_/g, ' ')}</Text>
+        {badgeLabel && (
+          <View style={styles.roleBadge} testID="profile-role-badge">
+            <Text style={styles.roleBadgeText}>{badgeLabel}</Text>
           </View>
         )}
       </LinearGradient>
@@ -182,10 +270,20 @@ const ProfileScreen = ({ navigation }: any) => {
                 <Text style={styles.bioText}>{user.bio}</Text>
               </View>
             )}
-            {!!user?.occupation && <InfoRow icon="briefcase-outline" label="Occupation" value={user.occupation} />}
+            {!!user?.occupation && (
+              <InfoRow icon="briefcase-outline" label="Occupation" value={user.occupation} />
+            )}
             {!!user?.phone && <InfoRow icon="call-outline" label="Phone" value={user.phone} />}
-            {!!user?.dateOfBirth && <InfoRow icon="calendar-outline" label="Date of Birth" value={user.dateOfBirth.slice(0, 10)} />}
-            {!!user?.website && <InfoRow icon="globe-outline" label="Website" value={user.website} />}
+            {!!user?.dateOfBirth && (
+              <InfoRow
+                icon="calendar-outline"
+                label="Date of Birth"
+                value={user.dateOfBirth.slice(0, 10)}
+              />
+            )}
+            {!!user?.website && (
+              <InfoRow icon="globe-outline" label="Website" value={user.website} />
+            )}
           </View>
         </View>
       )}
@@ -223,7 +321,11 @@ const ProfileScreen = ({ navigation }: any) => {
       <View style={styles.section}>
         <View style={styles.card}>
           {isMultiRole && (
-            <TouchableOpacity style={styles.menuItem} onPress={handleSwitchRole} activeOpacity={0.7}>
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={handleSwitchRole}
+              activeOpacity={0.7}
+            >
               <View style={[styles.menuIcon, { backgroundColor: colors.primarySurface }]}>
                 <Ionicons name="swap-horizontal-outline" size={18} color={colors.primary} />
               </View>
@@ -231,7 +333,11 @@ const ProfileScreen = ({ navigation }: any) => {
               <Ionicons name="chevron-forward" size={16} color={colors.textLight} />
             </TouchableOpacity>
           )}
-          <TouchableOpacity style={[styles.menuItem, styles.menuItemLast]} onPress={handleLogout} activeOpacity={0.7}>
+          <TouchableOpacity
+            style={[styles.menuItem, styles.menuItemLast]}
+            onPress={handleLogout}
+            activeOpacity={0.7}
+          >
             <View style={[styles.menuIcon, { backgroundColor: colors.errorSurface }]}>
               <Ionicons name="log-out-outline" size={18} color={colors.error} />
             </View>

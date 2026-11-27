@@ -3,11 +3,12 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { FavoriteService } from '@/api/services/favorite.service';
 import { queryKeys, STALE_TIME } from '@/api/queryClient';
 import type { PropertyCompareDTO, PropertyDTO } from '@/api/types/property.types';
+import { useSelector } from 'react-redux';
+import { isBuyerExperience } from '@/utils/rbac/permissions';
+import { useRequireAuth } from '@/hooks/useRequireAuth';
+import type { RootState } from '@/store';
 
-const patchIds = (
-  qc: ReturnType<typeof useQueryClient>,
-  updater: (prev: number[]) => number[],
-) => {
+const patchIds = (qc: ReturnType<typeof useQueryClient>, updater: (prev: number[]) => number[]) => {
   const prev = qc.getQueryData<number[]>(queryKeys.favoriteIds);
   if (prev !== undefined) qc.setQueryData<number[]>(queryKeys.favoriteIds, updater(prev));
 };
@@ -30,7 +31,7 @@ export const useFavoritesQuery = (page = 0, size = 50) => {
     queryFn: async () => {
       const res = await FavoriteService.getFavorites(page, size);
       const items = res.data.data?.content ?? ([] as PropertyDTO[]);
-      items.forEach(item => qc.setQueryData(queryKeys.favoritesCheck(item.id), true));
+      items.forEach((item) => qc.setQueryData(queryKeys.favoritesCheck(item.id), true));
       return items;
     },
     staleTime: STALE_TIME.MEDIUM,
@@ -46,7 +47,7 @@ export const useFavoritesInfiniteQuery = (pageSize = 20) => {
     queryFn: async ({ pageParam }) => {
       const res = await FavoriteService.getFavorites(pageParam as number, pageSize);
       const items = res.data.data?.content ?? ([] as PropertyDTO[]);
-      items.forEach(item => qc.setQueryData(queryKeys.favoritesCheck(item.id), true));
+      items.forEach((item) => qc.setQueryData(queryKeys.favoritesCheck(item.id), true));
       return res.data.data;
     },
     getNextPageParam: (lastPage) => {
@@ -75,8 +76,8 @@ export const useFavoriteIdsSet = (enabled = true) => {
     queryFn: async () => {
       const res = await FavoriteService.getFavorites(0, 200);
       const items = res.data.data?.content ?? ([] as PropertyDTO[]);
-      items.forEach(item => qc.setQueryData(queryKeys.favoritesCheck(item.id), true));
-      return items.map(item => item.id);
+      items.forEach((item) => qc.setQueryData(queryKeys.favoritesCheck(item.id), true));
+      return items.map((item) => item.id);
     },
     staleTime: STALE_TIME.MEDIUM,
     enabled,
@@ -117,19 +118,20 @@ export const useAddFavoriteMutation = () => {
     mutationFn: (propertyId: number) => FavoriteService.addFavorite(propertyId),
 
     onMutate: async (propertyId) => {
-
       await qc.cancelQueries({ queryKey: queryKeys.favorites });
       await qc.cancelQueries({ queryKey: queryKeys.favoriteIds });
 
       qc.setQueryData(queryKeys.favoritesCheck(propertyId), true);
 
       const previousIds = qc.getQueryData<number[]>(queryKeys.favoriteIds);
-      patchIds(qc, prev => (prev.includes(propertyId) ? prev : [propertyId, ...prev]));
+      patchIds(qc, (prev) => (prev.includes(propertyId) ? prev : [propertyId, ...prev]));
 
       const previousLists = qc.getQueriesData<PropertyDTO[]>({ queryKey: queryKeys.favorites });
       const property = qc.getQueryData<PropertyDTO>(queryKeys.property(propertyId));
       if (property) {
-        patchLists(qc, prev => (prev.find(p => p.id === propertyId) ? prev : [property, ...prev]));
+        patchLists(qc, (prev) =>
+          prev.find((p) => p.id === propertyId) ? prev : [property, ...prev],
+        );
       }
 
       return { previousLists, previousIds };
@@ -161,9 +163,9 @@ export const useRemoveFavoriteMutation = () => {
       const previousCheck = qc.getQueryData<boolean>(queryKeys.favoritesCheck(propertyId));
       const previousIds = qc.getQueryData<number[]>(queryKeys.favoriteIds);
 
-      patchLists(qc, prev => prev.filter(p => p.id !== propertyId));
+      patchLists(qc, (prev) => prev.filter((p) => p.id !== propertyId));
       qc.setQueryData(queryKeys.favoritesCheck(propertyId), false);
-      patchIds(qc, prev => prev.filter(id => id !== propertyId));
+      patchIds(qc, (prev) => prev.filter((id) => id !== propertyId));
 
       return { previousLists, previousCheck, previousIds };
     },
@@ -180,4 +182,30 @@ export const useRemoveFavoriteMutation = () => {
       qc.invalidateQueries({ queryKey: queryKeys.favoriteIds });
     },
   });
+};
+
+/**
+ * Hearts on listing cards. Buyers toggle; guests see the heart and get the sign-in sheet,
+ * after which the save goes through (ADR-0008, ADR-0010 Am. 3). Other roles see no heart.
+ */
+export const useListingHearts = () => {
+  const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
+  const isBuyer = useSelector((state: RootState) =>
+    isBuyerExperience(state.auth.user?.roles, state.auth.activeRole),
+  );
+  const showHearts = !isAuthenticated || isBuyer;
+  const { requireAuth } = useRequireAuth();
+  const { ids: favoriteIds, isLoading } = useFavoriteIdsSet(isAuthenticated && isBuyer);
+  const addFavorite = useAddFavoriteMutation();
+  const removeFavorite = useRemoveFavoriteMutation();
+  const busy = isLoading || addFavorite.isPending || removeFavorite.isPending;
+
+  const toggle = (id: number) => {
+    if (!requireAuth({ type: 'favorite', propertyId: id })) return;
+    if (busy) return;
+    if (favoriteIds.has(id)) removeFavorite.mutate(id);
+    else addFavorite.mutate(id);
+  };
+
+  return { showHearts, favoriteIds, toggle, busy };
 };

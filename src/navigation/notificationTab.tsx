@@ -1,4 +1,3 @@
-import React from 'react';
 import type { BottomTabNavigationOptions } from '@react-navigation/bottom-tabs';
 import NotificationsScreen from '@/screens/profile/NotificationsScreen';
 

@@ -4,7 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useDispatch, useSelector } from 'react-redux';
 import { colors, typography, spacing } from '@/theme';
 import { enableBiometric, declineBiometricPrompt } from '@/store/slices/authSlice';
-import { BIOMETRIC_ICON, formatBiometricLabel } from '@/utils/biometric/biometricService';
+import {
+  BIOMETRIC_ICON,
+  biometricHint,
+  formatBiometricLabel,
+} from '@/utils/biometric/biometricService';
 import type { AppDispatch, RootState } from '@/store';
 
 const BiometricEnrollScreen = () => {
@@ -15,6 +19,7 @@ const BiometricEnrollScreen = () => {
   // Generic on purpose — see BiometricLockScreen for why this is a list, not
   // a single preferred type.
   const label = formatBiometricLabel(biometricTypes);
+  const hint = biometricHint(biometricTypes);
   const icon = BIOMETRIC_ICON[biometricTypes[0] ?? 'none'] as keyof typeof Ionicons.glyphMap;
 
   const handleEnable = async () => {
@@ -41,9 +46,10 @@ const BiometricEnrollScreen = () => {
 
         <Text style={styles.title}>Enable {label}?</Text>
         <Text style={styles.subtitle}>
-          Use {label} for faster sign-in next time. You'll still need your password or OTP
-          whenever your session expires.
+          Lock the app so only you can open it while you stay signed in. After signing out you still
+          sign in with your password or a code. We ask once; you can change this in Profile.
         </Text>
+        {hint && <Text style={styles.hint}>{hint}</Text>}
 
         <TouchableOpacity
           style={styles.primaryBtn}
@@ -53,7 +59,9 @@ const BiometricEnrollScreen = () => {
           accessibilityRole="button"
           accessibilityLabel={`Enable ${label}`}
         >
-          <Text style={styles.primaryBtnText}>{submitting ? 'Confirming…' : `Enable ${label}`}</Text>
+          <Text style={styles.primaryBtnText}>
+            {submitting ? 'Confirming…' : `Enable ${label}`}
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -114,6 +122,14 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginTop: spacing.sm,
     marginBottom: spacing.xl,
+  },
+  hint: {
+    fontSize: typography.fontSize.xs,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 18,
+    marginTop: -spacing.md,
+    marginBottom: spacing.lg,
   },
   primaryBtn: {
     width: '100%',

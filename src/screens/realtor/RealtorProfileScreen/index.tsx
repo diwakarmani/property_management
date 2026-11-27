@@ -13,6 +13,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { useSelector } from 'react-redux';
 import { colors, typography, spacing } from '@/theme';
 import { useRealtorProfileQuery, useConnectRealtorMutation } from '@/api/hooks/useStats';
@@ -21,7 +22,13 @@ import type { RatingDTO } from '@/api/types/rating.types';
 import type { RootState } from '@/store';
 import { isBuyerExperience } from '@/utils/rbac/permissions';
 
-const StarRating = ({ rating, count }: { rating: number | null | undefined; count: number | undefined }) => {
+const StarRating = ({
+  rating,
+  count,
+}: {
+  rating: number | null | undefined;
+  count: number | undefined;
+}) => {
   const hasRating = rating != null && rating > 0;
   if (!hasRating) return null;
 
@@ -46,7 +53,12 @@ const StarRating = ({ rating, count }: { rating: number | null | undefined; coun
 
 const starStyles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  value: { fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.bold, color: colors.text, marginLeft: 3 },
+  value: {
+    fontSize: typography.fontSize.sm,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.text,
+    marginLeft: 3,
+  },
   count: { fontSize: typography.fontSize.xs, color: colors.textSecondary },
 });
 
@@ -56,7 +68,11 @@ const ReviewCard = ({ review }: { review: RatingDTO }) => {
   const initial = review.raterName?.charAt(0)?.toUpperCase() ?? '?';
   const starColor = STAR_COLORS[review.rating] ?? colors.warning;
   const date = review.createdAt
-    ? new Date(review.createdAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
+    ? new Date(review.createdAt).toLocaleDateString('en-US', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      })
     : '';
 
   return (
@@ -85,9 +101,7 @@ const ReviewCard = ({ review }: { review: RatingDTO }) => {
         </View>
         <Text style={reviewStyles.date}>{date}</Text>
       </View>
-      {!!review.comment && (
-        <Text style={reviewStyles.comment}>{review.comment}</Text>
-      )}
+      {!!review.comment && <Text style={reviewStyles.comment}>{review.comment}</Text>}
     </View>
   );
 };
@@ -107,21 +121,32 @@ const reviewStyles = StyleSheet.create({
     elevation: 2,
     gap: spacing.sm,
   },
-  row:  { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   avatar: { width: 40, height: 40, borderRadius: 20 },
   avatarFallback: {
-    width: 40, height: 40, borderRadius: 20,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.primarySurface,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   avatarInitial: {
     fontSize: typography.fontSize.md,
     fontWeight: typography.fontWeight.bold,
     color: colors.primary,
   },
-  name: { fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.semibold, color: colors.text },
+  name: {
+    fontSize: typography.fontSize.sm,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.text,
+  },
   starsRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  starValue: { fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.bold, marginLeft: 3 },
+  starValue: {
+    fontSize: typography.fontSize.xs,
+    fontWeight: typography.fontWeight.bold,
+    marginLeft: 3,
+  },
   date: { fontSize: typography.fontSize.xs, color: colors.textLight },
   comment: {
     fontSize: typography.fontSize.sm,
@@ -133,7 +158,15 @@ const reviewStyles = StyleSheet.create({
   },
 });
 
-const MetricTile = ({ icon, value, label }: { icon: string; value: string | number; label: string }) => (
+const MetricTile = ({
+  icon,
+  value,
+  label,
+}: {
+  icon: string;
+  value: string | number;
+  label: string;
+}) => (
   <View style={metricStyles.tile}>
     <View style={metricStyles.iconWrap}>
       <Ionicons name={icon as any} size={18} color={colors.primary} />
@@ -153,7 +186,11 @@ const metricStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  value: { fontSize: typography.fontSize.md, fontWeight: typography.fontWeight.bold, color: colors.text },
+  value: {
+    fontSize: typography.fontSize.md,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.text,
+  },
   label: { fontSize: typography.fontSize.xs, color: colors.textSecondary, textAlign: 'center' },
 });
 
@@ -165,14 +202,15 @@ const RealtorProfileScreen = () => {
     propertyId?: number;
     propertyTitle?: string;
   };
-  const user            = useSelector((state: RootState) => state.auth.user);
-  const activeRole      = useSelector((state: RootState) => state.auth.activeRole);
+  const user = useSelector((state: RootState) => state.auth.user);
+  const activeRole = useSelector((state: RootState) => state.auth.activeRole);
   const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
-  const isBuyer         = isAuthenticated && isBuyerExperience(user?.roles, activeRole);
+  const isBuyer = isAuthenticated && isBuyerExperience(user?.roles, activeRole);
+  const { requireAuth } = useRequireAuth();
 
   const insets = useSafeAreaInsets();
   const { data: profile, isLoading, isError, error, refetch } = useRealtorProfileQuery(realtorId);
-  const connectRealtor  = useConnectRealtorMutation(realtorId);
+  const connectRealtor = useConnectRealtorMutation(realtorId);
   const { data: myRating, isError: myRatingError } = useMyRatingQuery(
     isBuyer && realtorId && propertyId ? realtorId : null,
     isBuyer && realtorId && propertyId ? propertyId : null,
@@ -186,10 +224,13 @@ const RealtorProfileScreen = () => {
   const reviews = reviewsData?.items ?? [];
 
   const handleConnect = async () => {
-    if (!isAuthenticated) {
-      Alert.alert('Login required', 'Please log in to connect with this realtor.');
+    // Guests can message about a listing without an account (ADR-0007 Am. 2); connecting
+    // with an agent in general needs one.
+    if (!isAuthenticated && propertyId) {
+      (navigation as any).navigate('ContactAgent', { propertyId, propertyTitle });
       return;
     }
+    if (!requireAuth()) return;
     if (propertyId) {
       connectRealtor.mutate({ propertyId });
       (navigation as any).navigate('ContactAgent', { propertyId, propertyTitle });
@@ -205,7 +246,8 @@ const RealtorProfileScreen = () => {
           : 'Your interest has been noted with this realtor.',
       );
     } catch (err) {
-      const message = (err as any)?.response?.data?.message ?? 'Could not connect. Please try again.';
+      const message =
+        (err as any)?.response?.data?.message ?? 'Could not connect. Please try again.';
       Alert.alert('Connection failed', message);
     }
   };
@@ -228,7 +270,7 @@ const RealtorProfileScreen = () => {
 
   if (isError || !profile) {
     const msg = isError
-      ? (error as any)?.response?.data?.message ?? 'Could not load realtor profile.'
+      ? ((error as any)?.response?.data?.message ?? 'Could not load realtor profile.')
       : 'Realtor not found.';
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -258,14 +300,12 @@ const RealtorProfileScreen = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-
         <LinearGradient
           colors={[colors.gradientStart, colors.gradientMid, colors.gradientEnd]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.hero}
         >
-
           <View style={[styles.heroNav, { top: insets.top + 10 }]}>
             <TouchableOpacity style={styles.overlayBtn} onPress={() => navigation.goBack()}>
               <Ionicons name="arrow-back" size={20} color={colors.white} />
@@ -296,19 +336,33 @@ const RealtorProfileScreen = () => {
               {!hasRating && (
                 <View style={styles.newPill}>
                   <Ionicons name="sparkles-outline" size={12} color="rgba(255,255,255,0.9)" />
-                  <Text style={styles.newPillText}>New Realtor</Text>
+                  <Text style={styles.newPillText}>New Agent</Text>
                 </View>
               )}
-              {hasRating && <StarRating rating={profile.ratingAverage} count={profile.ratingCount} />}
+              {hasRating && (
+                <StarRating rating={profile.ratingAverage} count={profile.ratingCount} />
+              )}
             </View>
           </View>
         </LinearGradient>
 
         <View style={styles.metricsCard}>
-          <MetricTile icon="home-outline" value={profile.activeListingsCount ?? 0} label="Active Listings" />
+          <MetricTile
+            icon="home-outline"
+            value={profile.activeListingsCount ?? 0}
+            label="Active Listings"
+          />
           <View style={styles.divider} />
-          <MetricTile icon="people-outline" value={profile.totalUserInteractions ?? 0} label="Connects" />
-          <View style={styles.divider} />
+          {profile.totalUserInteractions != null && (
+            <>
+              <MetricTile
+                icon="people-outline"
+                value={profile.totalUserInteractions}
+                label="Connects"
+              />
+              <View style={styles.divider} />
+            </>
+          )}
           <MetricTile
             icon={hasRating ? 'star' : 'star-outline'}
             value={hasRating ? (profile.ratingAverage as number).toFixed(1) : '–'}
@@ -325,7 +379,12 @@ const RealtorProfileScreen = () => {
               color={isVerified ? colors.success : colors.textLight}
             />
             <View style={{ flex: 1, gap: 3 }}>
-              <Text style={[styles.cardTitle, { color: isVerified ? colors.success : colors.textSecondary }]}>
+              <Text
+                style={[
+                  styles.cardTitle,
+                  { color: isVerified ? colors.success : colors.textSecondary },
+                ]}
+              >
                 {isVerified ? 'Identity Verified' : 'Not Yet Verified'}
               </Text>
               <Text style={styles.cardSub}>
@@ -345,7 +404,9 @@ const RealtorProfileScreen = () => {
                 <Text style={styles.bigRating}>{(profile.ratingAverage as number).toFixed(1)}</Text>
                 <View style={{ flex: 1, gap: 6 }}>
                   <StarRating rating={profile.ratingAverage} count={profile.ratingCount} />
-                  <Text style={styles.cardSub}>Based on {profile.ratingCount} review{profile.ratingCount === 1 ? '' : 's'}</Text>
+                  <Text style={styles.cardSub}>
+                    Based on {profile.ratingCount} review{profile.ratingCount === 1 ? '' : 's'}
+                  </Text>
                 </View>
               </View>
             ) : (
@@ -355,7 +416,9 @@ const RealtorProfileScreen = () => {
                 </View>
                 <View style={{ flex: 1, gap: 3 }}>
                   <Text style={styles.cardTitle}>No reviews yet</Text>
-                  <Text style={styles.cardSub}>Reviews appear here once clients rate this realtor.</Text>
+                  <Text style={styles.cardSub}>
+                    Reviews appear here once clients rate this realtor.
+                  </Text>
                 </View>
               </View>
             )}
@@ -387,10 +450,12 @@ const RealtorProfileScreen = () => {
                 }
                 activeOpacity={0.8}
               >
-                <Ionicons name={myRating ? 'star' : 'star-outline'} size={13} color={colors.primary} />
-                <Text style={styles.rateBtnText}>
-                  {myRating ? 'Edit Review' : 'Rate'}
-                </Text>
+                <Ionicons
+                  name={myRating ? 'star' : 'star-outline'}
+                  size={13}
+                  color={colors.primary}
+                />
+                <Text style={styles.rateBtnText}>{myRating ? 'Edit Review' : 'Rate'}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -403,7 +468,9 @@ const RealtorProfileScreen = () => {
             </View>
           ) : (
             <>
-              {reviews.map((r) => <ReviewCard key={r.id} review={r} />)}
+              {reviews.map((r) => (
+                <ReviewCard key={r.id} review={r} />
+              ))}
               {hasMoreReviews && (
                 <TouchableOpacity
                   style={styles.loadMoreBtn}
@@ -411,9 +478,11 @@ const RealtorProfileScreen = () => {
                   disabled={loadingMoreReviews}
                   activeOpacity={0.7}
                 >
-                  {loadingMoreReviews
-                    ? <ActivityIndicator size="small" color={colors.primary} />
-                    : <Text style={styles.loadMoreText}>Load more reviews</Text>}
+                  {loadingMoreReviews ? (
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : (
+                    <Text style={styles.loadMoreText}>Load more reviews</Text>
+                  )}
                 </TouchableOpacity>
               )}
             </>
@@ -446,7 +515,11 @@ const RealtorProfileScreen = () => {
               />
             )}
             <Text style={styles.connectText}>
-              {connectRealtor.isPending ? 'Connecting...' : propertyId ? 'Send Enquiry' : 'Connect with Realtor'}
+              {connectRealtor.isPending
+                ? 'Connecting...'
+                : propertyId
+                  ? 'Send Enquiry'
+                  : 'Connect with Agent'}
             </Text>
           </LinearGradient>
         </TouchableOpacity>
@@ -456,7 +529,6 @@ const RealtorProfileScreen = () => {
 };
 
 const styles = StyleSheet.create({
-
   safeArea: { flex: 1, backgroundColor: colors.background },
 
   loadingHeader: {
@@ -476,10 +548,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl, backgroundColor: colors.background },
-  centerText: { fontSize: typography.fontSize.sm, color: colors.textSecondary, textAlign: 'center' },
-  retryBtn: { paddingHorizontal: spacing.xl, paddingVertical: spacing.sm, backgroundColor: colors.primarySurface, borderRadius: 12 },
-  retryText: { fontSize: typography.fontSize.sm, color: colors.primary, fontWeight: typography.fontWeight.semibold },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    padding: spacing.xl,
+    backgroundColor: colors.background,
+  },
+  centerText: {
+    fontSize: typography.fontSize.sm,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  retryBtn: {
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.sm,
+    backgroundColor: colors.primarySurface,
+    borderRadius: 12,
+  },
+  retryText: {
+    fontSize: typography.fontSize.sm,
+    color: colors.primary,
+    fontWeight: typography.fontWeight.semibold,
+  },
 
   scroll: { flex: 1, backgroundColor: colors.background },
   scrollContent: { paddingBottom: 0 },
@@ -567,7 +659,11 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 12,
   },
-  verifiedText: { fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.semibold, color: colors.success },
+  verifiedText: {
+    fontSize: typography.fontSize.xs,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.success,
+  },
   newPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -577,7 +673,11 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 12,
   },
-  newPillText: { fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.semibold, color: 'rgba(255,255,255,0.9)' },
+  newPillText: {
+    fontSize: typography.fontSize.xs,
+    fontWeight: typography.fontWeight.semibold,
+    color: 'rgba(255,255,255,0.9)',
+  },
 
   metricsCard: {
     flexDirection: 'row',
@@ -589,7 +689,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.10,
+    shadowOpacity: 0.1,
     shadowRadius: 12,
     elevation: 4,
     zIndex: 5,
@@ -615,7 +715,11 @@ const styles = StyleSheet.create({
   },
   cardVerified: { backgroundColor: colors.successSurface },
   cardPending: { backgroundColor: colors.backgroundSecondary },
-  cardTitle: { fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.semibold, color: colors.text },
+  cardTitle: {
+    fontSize: typography.fontSize.sm,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.text,
+  },
   cardSub: { fontSize: typography.fontSize.xs, color: colors.textSecondary, lineHeight: 18 },
 
   ratingCard: {
@@ -629,7 +733,12 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   ratingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  bigRating: { fontSize: 44, fontWeight: typography.fontWeight.bold, color: colors.text, lineHeight: 52 },
+  bigRating: {
+    fontSize: 44,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.text,
+    lineHeight: 52,
+  },
   noRatingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   noRatingIcon: {
     width: 48,

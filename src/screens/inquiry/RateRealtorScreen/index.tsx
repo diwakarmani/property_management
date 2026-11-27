@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -22,13 +22,13 @@ const STAR_LABELS = ['', 'Poor', 'Fair', 'Good', 'Very Good', 'Excellent'];
 const STAR_COLORS = ['', '#E74C3C', '#E67E22', '#F1C40F', '#27AE60', '#6C5CE7'];
 
 const StarPicker = ({ value, onChange }: { value: number; onChange: (n: number) => void }) => {
-  const scales = useRef([1, 2, 3, 4, 5].map(() => new Animated.Value(1))).current;
+  const scales = useState(() => [1, 2, 3, 4, 5].map(() => new Animated.Value(1)))[0];
 
   const press = (star: number) => {
     onChange(star);
     Animated.sequence([
       Animated.spring(scales[star - 1], { toValue: 1.35, useNativeDriver: true }),
-      Animated.spring(scales[star - 1], { toValue: 1,    useNativeDriver: true }),
+      Animated.spring(scales[star - 1], { toValue: 1, useNativeDriver: true }),
     ]).start();
   };
 
@@ -55,22 +55,27 @@ const starStyles = StyleSheet.create({
 
 const RateRealtorScreen = () => {
   const navigation = useNavigation<any>();
-  const route      = useRoute();
-  const insets     = useSafeAreaInsets();
+  const route = useRoute();
+  const insets = useSafeAreaInsets();
 
-  const { realtorId, realtorName, propertyId } = (route.params as {
-    realtorId: number;
-    realtorName?: string;
-    propertyId: number;
-  }) ?? {};
+  const { realtorId, realtorName, propertyId } =
+    (route.params as {
+      realtorId: number;
+      realtorName?: string;
+      propertyId: number;
+    }) ?? {};
 
-  const { data: existingRating, isLoading: loadingExisting, isError, error } =
-    useMyRatingQuery(realtorId, propertyId);
-  const notEligible   = isError && (error as any)?.response?.status === 422;
+  const {
+    data: existingRating,
+    isLoading: loadingExisting,
+    isError,
+    error,
+  } = useMyRatingQuery(realtorId, propertyId);
+  const notEligible = isError && (error as any)?.response?.status === 422;
   const submitMutation = useSubmitRatingMutation(realtorId);
 
-  const [stars,     setStars]     = useState(0);
-  const [comment,   setComment]   = useState('');
+  const [stars, setStars] = useState(0);
+  const [comment, setComment] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
@@ -81,17 +86,19 @@ const RateRealtorScreen = () => {
   }, [existingRating]);
 
   const isEditing = existingRating != null;
-  const charLeft  = 500 - comment.length;
+  const charLeft = 500 - comment.length;
   const canSubmit = stars >= 1 && !submitMutation.isPending;
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
     try {
-      await submitMutation.mutateAsync({ propertyId, rating: stars, comment: comment.trim() || undefined });
+      await submitMutation.mutateAsync({
+        propertyId,
+        rating: stars,
+        comment: comment.trim() || undefined,
+      });
       setSubmitted(true);
-    } catch {
-
-    }
+    } catch {}
   };
 
   const bottomPad = Math.max(insets.bottom, spacing.md);
@@ -113,7 +120,7 @@ const RateRealtorScreen = () => {
           <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
             <Ionicons name="arrow-back" size={20} color={colors.text} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Rate Realtor</Text>
+          <Text style={styles.headerTitle}>Rate Agent</Text>
           <View style={styles.headerSpacer} />
         </View>
         <View style={[styles.centerFill, { paddingBottom: bottomPad }]}>
@@ -142,10 +149,15 @@ const RateRealtorScreen = () => {
           <Text style={styles.successSub}>
             Thank you for helping others choose the right realtor.
           </Text>
-          <TouchableOpacity style={styles.solidBtn} onPress={() => navigation.goBack()} activeOpacity={0.85}>
+          <TouchableOpacity
+            style={styles.solidBtn}
+            onPress={() => navigation.goBack()}
+            activeOpacity={0.85}
+          >
             <LinearGradient
               colors={[colors.primary, colors.primaryDark]}
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
               style={styles.solidBtnGrad}
             >
               <Text style={styles.solidBtnText}>Done</Text>
@@ -163,14 +175,11 @@ const RateRealtorScreen = () => {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={0}
       >
-
         <View style={styles.inlineHeader}>
           <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
             <Ionicons name="arrow-back" size={20} color={colors.text} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>
-            {isEditing ? 'Edit Review' : 'Rate Realtor'}
-          </Text>
+          <Text style={styles.headerTitle}>{isEditing ? 'Edit Review' : 'Rate Agent'}</Text>
           <View style={styles.headerSpacer} />
         </View>
 
@@ -180,16 +189,16 @@ const RateRealtorScreen = () => {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-
           <LinearGradient
             colors={[colors.gradientStart, colors.gradientMid, colors.gradientEnd]}
-            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
             style={styles.hero}
           >
             <View style={styles.heroAvatar}>
               <Ionicons name="person" size={32} color={colors.white} />
             </View>
-            <Text style={styles.heroName}>{realtorName ?? 'Realtor'}</Text>
+            <Text style={styles.heroName}>{realtorName ?? 'Agent'}</Text>
             <Text style={styles.heroRole}>Real Estate Agent</Text>
           </LinearGradient>
 
@@ -241,21 +250,28 @@ const RateRealtorScreen = () => {
             activeOpacity={0.85}
           >
             <LinearGradient
-              colors={canSubmit ? [colors.primary, colors.primaryDark] : [colors.border, colors.border]}
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
+              colors={
+                canSubmit ? [colors.primary, colors.primaryDark] : [colors.border, colors.border]
+              }
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
               style={styles.submitGrad}
             >
               {submitMutation.isPending ? (
                 <ActivityIndicator size="small" color={colors.white} />
               ) : (
-                <Ionicons name="star" size={18} color={canSubmit ? colors.white : colors.textLight} />
+                <Ionicons
+                  name="star"
+                  size={18}
+                  color={canSubmit ? colors.white : colors.textLight}
+                />
               )}
               <Text style={[styles.submitText, !canSubmit && styles.submitTextOff]}>
                 {submitMutation.isPending
                   ? 'Submitting…'
                   : isEditing
-                  ? 'Update Review'
-                  : 'Submit Review'}
+                    ? 'Update Review'
+                    : 'Submit Review'}
               </Text>
             </LinearGradient>
           </TouchableOpacity>
@@ -266,7 +282,6 @@ const RateRealtorScreen = () => {
 };
 
 const styles = StyleSheet.create({
-
   screen: { flex: 1, backgroundColor: colors.background },
 
   centerFill: {
@@ -293,9 +308,12 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   backBtn: {
-    width: 36, height: 36, borderRadius: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: colors.backgroundSecondary,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTitle: {
     fontSize: typography.fontSize.lg,
@@ -305,9 +323,12 @@ const styles = StyleSheet.create({
   headerSpacer: { width: 36 },
 
   eligIcon: {
-    width: 72, height: 72, borderRadius: 36,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     backgroundColor: colors.backgroundSecondary,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   eligTitle: {
     fontSize: typography.fontSize.xl,
@@ -343,7 +364,7 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
 
-  scroll:        { flex: 1 },
+  scroll: { flex: 1 },
   scrollContent: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.lg },
 
   hero: {
@@ -354,10 +375,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   heroAvatar: {
-    width: 68, height: 68, borderRadius: 34,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     backgroundColor: 'rgba(255,255,255,0.18)',
-    borderWidth: 2, borderColor: 'rgba(255,255,255,0.35)',
-    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 4,
   },
   heroName: {
@@ -462,7 +487,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 6,
   },
-  submitBtn:    { borderRadius: 14, overflow: 'hidden' },
+  submitBtn: { borderRadius: 14, overflow: 'hidden' },
   submitBtnOff: { opacity: 0.55 },
   submitGrad: {
     flexDirection: 'row',
@@ -471,7 +496,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingVertical: spacing.md,
   },
-  submitText:    {
+  submitText: {
     fontSize: typography.fontSize.md,
     fontWeight: typography.fontWeight.semibold,
     color: colors.white,

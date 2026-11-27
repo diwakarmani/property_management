@@ -15,6 +15,7 @@ import LocationBootstrapScreen from '@/screens/admin/LocationBootstrapScreen';
 import PropertyDetailScreen from '@/screens/property/PropertyDetailsScreen';
 import RealtorProfileScreen from '@/screens/realtor/RealtorProfileScreen';
 import ProfileStackNavigator from './ProfileStackNavigator';
+import AdminAgentsScreen from '@/screens/admin/AdminAgentsScreen';
 
 const Tab = createBottomTabNavigator();
 const DashboardStack = createStackNavigator();
@@ -29,9 +30,14 @@ const PlatformAnalyticsWrapped = withLayout(PlatformAnalyticsScreen);
 const SystemSettingsWrapped = withLayout(SystemSettingsScreen);
 const PropertyConfigWrapped = withLayout(PropertyConfigScreen);
 const LocationBootstrapWrapped = withLayout(LocationBootstrapScreen);
+const AdminAgentsWrapped = withLayout(AdminAgentsScreen);
 
 export const ADMIN_TAB_REGISTERED_ROUTES = [
-  'Dashboard', 'Users', 'Listings', 'Analytics', 'Profile',
+  'Dashboard',
+  'Users',
+  'Listings',
+  'Analytics',
+  'Profile',
 ] as const;
 
 const DashboardStackScreen = () => (
@@ -40,6 +46,7 @@ const DashboardStackScreen = () => (
     <DashboardStack.Screen name="SystemSettings" component={SystemSettingsWrapped} />
     <DashboardStack.Screen name="PropertyConfig" component={PropertyConfigWrapped} />
     <DashboardStack.Screen name="LocationBootstrap" component={LocationBootstrapWrapped} />
+    <DashboardStack.Screen name="AdminAgents" component={AdminAgentsWrapped} />
   </DashboardStack.Navigator>
 );
 
@@ -51,7 +58,7 @@ const UsersStackScreen = () => (
 
 const ListingsStackScreen = () => (
   <ListingsStack.Navigator screenOptions={{ headerShown: false }}>
-    <ListingsStack.Screen name="AdminListings"  component={AdminListingsWrapped} />
+    <ListingsStack.Screen name="AdminListings" component={AdminListingsWrapped} />
     <ListingsStack.Screen name="PropertyDetail" component={PropertyDetailScreen} />
     <ListingsStack.Screen name="RealtorProfile" component={RealtorProfileScreen} />
   </ListingsStack.Navigator>
@@ -60,9 +67,9 @@ const ListingsStackScreen = () => (
 const AnalyticsStackScreen = () => (
   <AnalyticsStack.Navigator screenOptions={{ headerShown: false }}>
     <AnalyticsStack.Screen name="PlatformAnalytics" component={PlatformAnalyticsWrapped} />
-    <AnalyticsStack.Screen name="AdminListings"     component={AdminListingsWrapped} />
-    <AnalyticsStack.Screen name="PropertyDetail"    component={PropertyDetailScreen} />
-    <AnalyticsStack.Screen name="RealtorProfile"    component={RealtorProfileScreen} />
+    <AnalyticsStack.Screen name="AdminListings" component={AdminListingsWrapped} />
+    <AnalyticsStack.Screen name="PropertyDetail" component={PropertyDetailScreen} />
+    <AnalyticsStack.Screen name="RealtorProfile" component={RealtorProfileScreen} />
   </AnalyticsStack.Navigator>
 );
 

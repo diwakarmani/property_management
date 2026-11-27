@@ -28,7 +28,7 @@ const OptimizedImage: React.FC<OptimizedImageProps> = ({
     <View style={[styles.container, style]}>
       <Image
         source={{ uri }}
-        style={[StyleSheet.absoluteFillObject, style]}
+        style={[StyleSheet.absoluteFill, style]}
         contentFit={resizeMode}
         cachePolicy="memory-disk"
         onLoadStart={() => setLoading(true)}
@@ -55,13 +55,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backgroundSecondary,
   },
   placeholder: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: colors.backgroundSecondary,
   },
   errorPlaceholder: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#f0f0f0',
   },
 });

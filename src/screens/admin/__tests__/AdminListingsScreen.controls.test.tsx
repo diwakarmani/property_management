@@ -48,7 +48,7 @@ describe('Admin listing feature and verify controls', () => {
         onToggleFeatured={onToggleFeatured}
         onToggleVerified={onToggleVerified}
         {...NOT_PENDING}
-      />
+      />,
     );
 
     const featured = screen.getByLabelText('Toggle featured');
@@ -74,7 +74,7 @@ describe('Admin listing feature and verify controls', () => {
         onToggleVerified={jest.fn()}
         {...NOT_PENDING}
         featuredPending
-      />
+      />,
     );
 
     expect(screen.getByLabelText('Toggle featured').props.accessibilityState.disabled).toBe(true);
@@ -94,7 +94,7 @@ describe('Admin listing feature and verify controls', () => {
         onToggleVerified={jest.fn()}
         {...NOT_PENDING}
         verifiedPending
-      />
+      />,
     );
 
     expect(screen.getByLabelText('Toggle verified').props.accessibilityState.disabled).toBe(true);
@@ -114,7 +114,7 @@ describe('Admin listing feature and verify controls', () => {
         onToggleVerified={jest.fn()}
         {...NOT_PENDING}
         approvePending
-      />
+      />,
     );
 
     expect(screen.getByText('Reject').parent?.props.disabled).toBeFalsy();
@@ -135,7 +135,7 @@ describe('Admin listing feature and verify controls', () => {
         onToggleVerified={jest.fn()}
         onPress={onPress}
         {...NOT_PENDING}
-      />
+      />,
     );
 
     fireEvent.press(screen.getByText('Contract property'));
@@ -143,18 +143,39 @@ describe('Admin listing feature and verify controls', () => {
   });
 
   it('renders without error when onPress is omitted (optional prop)', () => {
+    expect(() =>
+      render(
+        <PropertyCard
+          property={property}
+          onApprove={jest.fn()}
+          onReject={jest.fn()}
+          onApproveDeletion={jest.fn()}
+          onRejectDeletion={jest.fn()}
+          onToggleFeatured={jest.fn()}
+          onToggleVerified={jest.fn()}
+          {...NOT_PENDING}
+        />,
+      ),
+    ).not.toThrow();
+  });
 
-    expect(() => render(
-      <PropertyCard
-        property={property}
-        onApprove={jest.fn()}
-        onReject={jest.fn()}
-        onApproveDeletion={jest.fn()}
-        onRejectDeletion={jest.fn()}
-        onToggleFeatured={jest.fn()}
-        onToggleVerified={jest.fn()}
-        {...NOT_PENDING}
-      />
-    )).not.toThrow();
+  it('S8: offers Reassign only when the screen can move listings', () => {
+    const onReassign = jest.fn();
+    const base = {
+      property,
+      onApprove: jest.fn(),
+      onReject: jest.fn(),
+      onApproveDeletion: jest.fn(),
+      onRejectDeletion: jest.fn(),
+      onToggleFeatured: jest.fn(),
+      onToggleVerified: jest.fn(),
+      ...NOT_PENDING,
+    };
+    const without = render(<PropertyCard {...base} />);
+    expect(without.queryByLabelText('Reassign to another agent')).toBeNull();
+    without.unmount();
+    const withIt = render(<PropertyCard {...base} onReassign={onReassign} />);
+    fireEvent.press(withIt.getByLabelText('Reassign to another agent'));
+    expect(onReassign).toHaveBeenCalledTimes(1);
   });
 });

@@ -19,16 +19,16 @@ interface NotifStyle {
 }
 
 const NOTIF_STYLE: Record<string, NotifStyle> = {
-  CONTACT_REVEALED: { icon: 'call',                color: '#7C3AED', bg: '#EDE9FE' },
+  CONTACT_REVEALED: { icon: 'call', color: '#7C3AED', bg: '#EDE9FE' },
   INQUIRY_RECEIVED: { icon: 'chatbubble-ellipses', color: '#0EA5E9', bg: '#E0F2FE' },
-  PROPERTY_VIEWED:  { icon: 'eye',                 color: '#059669', bg: '#D1FAE5' },
-  LISTING_APPROVED: { icon: 'checkmark-circle',    color: '#16A34A', bg: '#DCFCE7' },
-  LISTING_REJECTED: { icon: 'close-circle',        color: '#DC2626', bg: '#FEE2E2' },
-  DEFAULT:          { icon: 'notifications',       color: colors.primary, bg: colors.primarySurface },
+  PROPERTY_VIEWED: { icon: 'eye', color: '#059669', bg: '#D1FAE5' },
+  LISTING_APPROVED: { icon: 'checkmark-circle', color: '#16A34A', bg: '#DCFCE7' },
+  LISTING_REJECTED: { icon: 'close-circle', color: '#DC2626', bg: '#FEE2E2' },
+  DEFAULT: { icon: 'notifications', color: colors.primary, bg: colors.primarySurface },
 };
 
 const getNotifStyle = (type?: string): NotifStyle =>
-  (type && NOTIF_STYLE[type]) ? NOTIF_STYLE[type] : NOTIF_STYLE.DEFAULT;
+  type && NOTIF_STYLE[type] ? NOTIF_STYLE[type] : NOTIF_STYLE.DEFAULT;
 
 const formatDate = (iso?: string) => {
   if (!iso) return '';
@@ -52,8 +52,14 @@ const formatDate = (iso?: string) => {
 
 const NotificationsScreen = () => {
   const navigation = useNavigation();
-  const { data: notifications = [], isLoading, isError, error, refetch, isFetching } =
-    useNotificationsQuery(0, 50);
+  const {
+    data: notifications = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useNotificationsQuery(0, 50);
   const markRead = useMarkReadMutation();
   const markAll = useMarkAllReadMutation();
 
@@ -107,7 +113,9 @@ const NotificationsScreen = () => {
   };
 
   const hasUnread = notifications.some((n) => !n.read);
-  const errorMessage = isError ? (error as any)?.response?.data?.message ?? 'Could not load notifications.' : null;
+  const errorMessage = isError
+    ? ((error as any)?.response?.data?.message ?? 'Could not load notifications.')
+    : null;
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
@@ -151,7 +159,9 @@ const NotificationsScreen = () => {
           refreshControl={
             <RefreshControl
               refreshing={isFetching && !isLoading}
-              onRefresh={() => refetch()}
+              onRefresh={() => {
+                void refetch();
+              }}
               tintColor={colors.primary}
             />
           }

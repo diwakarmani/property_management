@@ -19,28 +19,52 @@ import AsyncBoundary from '@/components/common/AsyncBoundary';
 import { toast } from '@/utils/toast';
 
 const STATUS_CONFIG: Record<string, { color: string; bg: string; icon: string; label: string }> = {
-  NEW:       { color: colors.warning, bg: colors.warningSurface, icon: 'mail-unread-outline',         label: 'New' },
-  CONTACTED: { color: colors.info,    bg: colors.infoSurface,    icon: 'chatbubble-ellipses-outline', label: 'Contacted' },
-  CLOSED:    { color: colors.success, bg: colors.successSurface, icon: 'checkmark-done-outline',      label: 'Closed' },
+  NEW: {
+    color: colors.warning,
+    bg: colors.warningSurface,
+    icon: 'mail-unread-outline',
+    label: 'New',
+  },
+  CONTACTED: {
+    color: colors.info,
+    bg: colors.infoSurface,
+    icon: 'chatbubble-ellipses-outline',
+    label: 'Contacted',
+  },
+  CLOSED: {
+    color: colors.success,
+    bg: colors.successSurface,
+    icon: 'checkmark-done-outline',
+    label: 'Closed',
+  },
 };
 
 // CLOSED is a terminal state — no cycle back to NEW.
 // Only NEW and CONTACTED have a forward action.
 const ADVANCE_ACTION: Record<string, { nextStatus: string; label: string; icon: string }> = {
-  NEW:       { nextStatus: 'CONTACTED', label: 'Mark as Contacted', icon: 'chatbubble-ellipses-outline' },
-  CONTACTED: { nextStatus: 'CLOSED',    label: 'Close Inquiry',     icon: 'checkmark-done-outline'      },
+  NEW: { nextStatus: 'CONTACTED', label: 'Mark as Contacted', icon: 'chatbubble-ellipses-outline' },
+  CONTACTED: { nextStatus: 'CLOSED', label: 'Close Inquiry', icon: 'checkmark-done-outline' },
 };
 
 const formatDate = (iso?: string) => {
   if (!iso) return '';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+  return Number.isNaN(d.getTime())
+    ? ''
+    : d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
 const ReceivedInquiriesScreen = () => {
   const {
-    data, isLoading, isError, error, refetch,
-    isFetching, fetchNextPage, hasNextPage, isFetchingNextPage,
+    data,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isFetching,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
   } = useReceivedInquiriesInfiniteQuery();
   const inquiries = data?.items ?? [];
   const updateStatus = useUpdateInquiryStatusMutation();
@@ -53,7 +77,7 @@ const ReceivedInquiriesScreen = () => {
       {
         onError: (err: any) =>
           toast.error(err?.response?.data?.message || 'Could not update status'),
-      }
+      },
     );
   };
 
@@ -92,7 +116,8 @@ const ReceivedInquiriesScreen = () => {
           <View style={styles.inquirerInfo}>
             <Text style={styles.inquirerName}>{item.name}</Text>
             <Text style={styles.inquirerContact} numberOfLines={1}>
-              {item.email}{item.phone ? ` · ${item.phone}` : ''}
+              {item.email}
+              {item.phone ? ` · ${item.phone}` : ''}
             </Text>
           </View>
         </View>
@@ -106,9 +131,7 @@ const ReceivedInquiriesScreen = () => {
         <View style={styles.cardFooter}>
           <View style={[styles.statusBadge, { backgroundColor: statusCfg.bg }]}>
             <Ionicons name={statusCfg.icon as any} size={12} color={statusCfg.color} />
-            <Text style={[styles.statusText, { color: statusCfg.color }]}>
-              {statusCfg.label}
-            </Text>
+            <Text style={[styles.statusText, { color: statusCfg.color }]}>{statusCfg.label}</Text>
           </View>
 
           {action ? (
@@ -140,7 +163,9 @@ const ReceivedInquiriesScreen = () => {
     );
   };
 
-  const errorMessage = isError ? (error as any)?.response?.data?.message ?? 'Could not load inquiries.' : null;
+  const errorMessage = isError
+    ? ((error as any)?.response?.data?.message ?? 'Could not load inquiries.')
+    : null;
 
   return (
     <AsyncBoundary
@@ -165,15 +190,22 @@ const ReceivedInquiriesScreen = () => {
             </View>
           </View>
         }
-        onEndReached={() => { if (hasNextPage && !isFetchingNextPage) fetchNextPage(); }}
+        onEndReached={() => {
+          if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+        }}
         onEndReachedThreshold={0.4}
         ListFooterComponent={
-          isFetchingNextPage
-            ? <ActivityIndicator style={styles.footer} color={colors.primary} />
-            : null
+          isFetchingNextPage ? (
+            <ActivityIndicator style={styles.footer} color={colors.primary} />
+          ) : undefined
         }
         refreshControl={
-          <RefreshControl refreshing={isFetching && !isLoading} onRefresh={() => refetch()} />
+          <RefreshControl
+            refreshing={isFetching && !isLoading}
+            onRefresh={() => {
+              void refetch();
+            }}
+          />
         }
       />
     </AsyncBoundary>

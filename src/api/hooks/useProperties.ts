@@ -1,11 +1,20 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSelector } from 'react-redux';
+import { PublicService } from '@/api/services/public.service';
+import type { RootState } from '@/store';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { PropertyService } from '@/api/services/property.service';
 import { queryKeys, STALE_TIME } from '@/api/queryClient';
 import type { ContactRevealResponse, PropertyDTO } from '@/api/types/property.types';
 
 export const useSearchInfiniteQuery = (
   filters: Record<string, any>,
-  options?: { enabled?: boolean; pageSize?: number }
+  options?: { enabled?: boolean; pageSize?: number },
 ) => {
   const pageSize = options?.pageSize ?? 20;
   return useInfiniteQuery({
@@ -84,13 +93,18 @@ export const useMyListingsInfiniteQuery = (pageSize = 20) =>
     staleTime: STALE_TIME.MEDIUM,
   });
 
+/** Every listing write makes these stale (ADR-0019): the agent's list, their counts, the listing. */
+export const invalidateListings = (qc: QueryClient, propertyId?: number) => {
+  void qc.invalidateQueries({ queryKey: queryKeys.myListings });
+  void qc.invalidateQueries({ queryKey: queryKeys.realtorStats });
+  if (propertyId != null) void qc.invalidateQueries({ queryKey: queryKeys.property(propertyId) });
+};
+
 export const useRequestDeletionMutation = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => PropertyService.requestDeletion(id),
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.myListings });
-    },
+    onSettled: (_data, _error, id) => invalidateListings(qc, id),
   });
 };
 
@@ -98,16 +112,22 @@ export const usePublishPropertyMutation = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => PropertyService.publishProperty(id),
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: queryKeys.myListings });
-    },
+    onSettled: (_data, _error, id) => invalidateListings(qc, id),
   });
 };
 
-export const useRevealContactMutation = () =>
-  useMutation<ContactRevealResponse, Error, number>({
+// Signed out, the agent's phone and email come from the guest route (ADR-0007 Am. 2).
+export const useRevealContactMutation = () => {
+  const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
+  return useMutation<ContactRevealResponse, Error, number>({
     mutationFn: async (propertyId: number) => {
+      if (!isAuthenticated) {
+        const res = await PublicService.guestContact(propertyId);
+        const c = res.data.data ?? {};
+        return { phone: c.phone, email: c.email, ownerName: c.agentName, alreadyContacted: false };
+      }
       const res = await PropertyService.revealContact(propertyId);
       return res.data.data as ContactRevealResponse;
     },
   });
+};

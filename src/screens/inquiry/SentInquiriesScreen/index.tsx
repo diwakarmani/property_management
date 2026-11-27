@@ -1,7 +1,12 @@
 import React from 'react';
 import {
-  View, Text, FlatList, StyleSheet, TouchableOpacity,
-  RefreshControl, ActivityIndicator,
+  View,
+  Text,
+  FlatList,
+  StyleSheet,
+  TouchableOpacity,
+  RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,9 +16,19 @@ import { useSentInquiriesInfiniteQuery } from '@/api/hooks/useInquiries';
 import AsyncBoundary from '@/components/common/AsyncBoundary';
 
 const STATUS_CONFIG: Record<string, { color: string; bg: string; icon: string; label: string }> = {
-  NEW:       { color: colors.warning,       bg: colors.warningSurface,       icon: 'time-outline',               label: 'Pending'   },
-  CONTACTED: { color: colors.info,          bg: colors.infoSurface,          icon: 'chatbubble-ellipses-outline', label: 'Contacted' },
-  CLOSED:    { color: colors.textSecondary, bg: colors.backgroundSecondary,  icon: 'checkmark-done-outline',      label: 'Closed'    },
+  NEW: { color: colors.warning, bg: colors.warningSurface, icon: 'time-outline', label: 'Pending' },
+  CONTACTED: {
+    color: colors.info,
+    bg: colors.infoSurface,
+    icon: 'chatbubble-ellipses-outline',
+    label: 'Contacted',
+  },
+  CLOSED: {
+    color: colors.textSecondary,
+    bg: colors.backgroundSecondary,
+    icon: 'checkmark-done-outline',
+    label: 'Closed',
+  },
 };
 
 const formatDate = (iso?: string) => {
@@ -39,12 +54,13 @@ const InquiryCard = ({
 
   return (
     <View style={[styles.card, item.status === 'NEW' && styles.cardPending]}>
-
       <TouchableOpacity style={styles.propertyRow} onPress={onPressProperty} activeOpacity={0.8}>
         <View style={styles.propertyIconWrap}>
           <Ionicons name="home-outline" size={16} color={colors.primary} />
         </View>
-        <Text style={styles.propertyTitle} numberOfLines={1}>{item.propertyTitle}</Text>
+        <Text style={styles.propertyTitle} numberOfLines={1}>
+          {item.propertyTitle}
+        </Text>
         <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
       </TouchableOpacity>
 
@@ -59,13 +75,15 @@ const InquiryCard = ({
         </View>
       </View>
 
-      <Text style={styles.message} numberOfLines={2}>{item.message}</Text>
+      <Text style={styles.message} numberOfLines={2}>
+        {item.message}
+      </Text>
 
       {canRate && (
         <TouchableOpacity style={styles.rateBtn} onPress={onPressRate} activeOpacity={0.8}>
           <Ionicons name="star-outline" size={14} color={colors.primary} />
           <Text style={styles.rateBtnText}>
-            {item.realtorName ? `Rate ${item.realtorName}` : 'Rate this Realtor'}
+            {item.realtorName ? `Rate ${item.realtorName}` : 'Rate this Agent'}
           </Text>
           <Ionicons name="chevron-forward" size={13} color={colors.primary} />
         </TouchableOpacity>
@@ -90,7 +108,7 @@ const SentInquiriesScreen = () => {
   const inquiries = data?.items ?? [];
 
   const errorMessage = isError
-    ? (error as any)?.response?.data?.message ?? 'Could not load your inquiries.'
+    ? ((error as any)?.response?.data?.message ?? 'Could not load your inquiries.')
     : null;
 
   return (
@@ -107,17 +125,21 @@ const SentInquiriesScreen = () => {
         contentContainerStyle={styles.content}
         data={inquiries}
         keyExtractor={(item) => String(item.id)}
-        onEndReached={() => { if (hasNextPage && !isFetchingNextPage) fetchNextPage(); }}
+        onEndReached={() => {
+          if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+        }}
         onEndReachedThreshold={0.4}
         ListFooterComponent={
-          isFetchingNextPage
-            ? <ActivityIndicator style={styles.footer} color={colors.primary} />
-            : null
+          isFetchingNextPage ? (
+            <ActivityIndicator style={styles.footer} color={colors.primary} />
+          ) : undefined
         }
         refreshControl={
           <RefreshControl
             refreshing={isFetching && !isLoading}
-            onRefresh={() => refetch()}
+            onRefresh={() => {
+              void refetch();
+            }}
             tintColor={colors.primary}
           />
         }
@@ -132,9 +154,7 @@ const SentInquiriesScreen = () => {
         renderItem={({ item }) => (
           <InquiryCard
             item={item}
-            onPressProperty={() =>
-              navigation.navigate('PropertyDetail', { id: item.propertyId })
-            }
+            onPressProperty={() => navigation.navigate('PropertyDetail', { id: item.propertyId })}
             onPressRate={() =>
               navigation.navigate('RateRealtor', {
                 realtorId: item.realtorId,
@@ -151,8 +171,8 @@ const SentInquiriesScreen = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  content:   { padding: spacing.md, paddingBottom: spacing.xl },
-  footer:    { paddingVertical: spacing.md },
+  content: { padding: spacing.md, paddingBottom: spacing.xl },
+  footer: { paddingVertical: spacing.md },
 
   listHeader: {
     flexDirection: 'row',
@@ -195,9 +215,12 @@ const styles = StyleSheet.create({
 
   propertyRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   propertyIconWrap: {
-    width: 28, height: 28, borderRadius: 8,
+    width: 28,
+    height: 28,
+    borderRadius: 8,
     backgroundColor: colors.primarySurface,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   propertyTitle: {
     flex: 1,
@@ -208,14 +231,18 @@ const styles = StyleSheet.create({
 
   statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   statusBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    paddingHorizontal: spacing.sm, paddingVertical: 4,
-    borderRadius: 10, alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: 10,
+    alignSelf: 'flex-start',
   },
   statusText: { fontSize: 11, fontWeight: typography.fontWeight.bold },
 
-  dateRow:  { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  date:     { fontSize: typography.fontSize.xs, color: colors.textLight },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  date: { fontSize: typography.fontSize.xs, color: colors.textLight },
 
   message: {
     fontSize: typography.fontSize.sm,

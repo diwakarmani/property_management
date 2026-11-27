@@ -17,6 +17,12 @@ import { colors, typography, spacing } from '@/theme';
 import { useCompareFavoritesQuery } from '@/api/hooks/useFavorites';
 import type { PropertyCompareDTO } from '@/api/types/property.types';
 import { formatPrice } from '@/utils/helpers/formatPrice';
+import {
+  AVAILABILITY,
+  KITCHEN as KITCHEN_SET,
+  OWNERSHIP as OWNERSHIP_SET,
+  WATER as WATER_SET,
+} from '@/utils/constants/listingOptions';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const LABEL_COL = 112;
@@ -26,34 +32,10 @@ const FURNISHED: Record<string, string> = {
   SEMI_FURNISHED: 'Semi',
   UNFURNISHED: 'Unfurnished',
 };
-const POSSESSION: Record<string, string> = {
-  READY_TO_MOVE: 'Ready',
-  WITHIN_15_DAYS: '15 Days',
-  WITHIN_1_MONTH: '1 Month',
-  WITHIN_3_MONTHS: '3 Months',
-  WITHIN_6_MONTHS: '6 Months',
-  WITHIN_1_YEAR: '1 Year',
-  UNDER_CONSTRUCTION: 'U/C',
-};
-const OWNERSHIP: Record<string, string> = {
-  FREEHOLD: 'Freehold',
-  LEASEHOLD: 'Leasehold',
-  CO_OPERATIVE_SOCIETY: 'Co-op',
-  POWER_OF_ATTORNEY: 'PoA',
-};
-const KITCHEN: Record<string, string> = {
-  MODULAR_KITCHEN: 'Modular',
-  OPEN_KITCHEN: 'Open',
-  CLOSED_KITCHEN: 'Closed',
-  NO_KITCHEN: 'None',
-};
-const WATER: Record<string, string> = {
-  CORPORATION_WATER: 'Corp.',
-  BOREWELL: 'Borewell',
-  BOTH: 'Both',
-  '24_7_SUPPLY': '24/7',
-  TANKER: 'Tanker',
-};
+const POSSESSION = AVAILABILITY.labels;
+const OWNERSHIP = OWNERSHIP_SET.labels;
+const KITCHEN = KITCHEN_SET.labels;
+const WATER = WATER_SET.labels;
 
 const fmtLabel = (map: Record<string, string>, val?: string) =>
   val ? (map[val] ?? val.replace(/_/g, ' ')) : '—';
@@ -97,17 +79,27 @@ const SECTIONS: Section[] = [
     accentColor: colors.primary,
     rows: [
       {
-        key: 'price', label: 'Price', icon: 'cash-outline', highlight: 'lower_better',
-        getValue: p => fmtCurrency(p.price),
-        getNumeric: p => p.price ?? null,
+        key: 'price',
+        label: 'Price',
+        icon: 'cash-outline',
+        highlight: 'lower_better',
+        getValue: (p) => fmtCurrency(p.price),
+        getNumeric: (p) => p.price ?? null,
       },
       {
-        key: 'listingType', label: 'Listing Type', icon: 'pricetag-outline', highlight: 'none',
-        getValue: p => p.listingType ?? '—',
+        key: 'listingType',
+        label: 'Listing Type',
+        icon: 'pricetag-outline',
+        highlight: 'none',
+        getValue: (p) => p.listingType ?? '—',
       },
       {
-        key: 'propertyType', label: 'Property Type', icon: 'home-outline', highlight: 'none',
-        getValue: p => [p.propertyTypeName, p.propertySubTypeName].filter(Boolean).join(' · ') || '—',
+        key: 'propertyType',
+        label: 'Property Type',
+        icon: 'home-outline',
+        highlight: 'none',
+        getValue: (p) =>
+          [p.propertyTypeName, p.propertySubTypeName].filter(Boolean).join(' · ') || '—',
       },
     ],
   },
@@ -117,29 +109,44 @@ const SECTIONS: Section[] = [
     accentColor: '#2980B9',
     rows: [
       {
-        key: 'bedrooms', label: 'Bedrooms', icon: 'bed-outline', highlight: 'higher_better',
-        getValue: p => fmtNum(p.bedrooms),
-        getNumeric: p => p.bedrooms ?? null,
+        key: 'bedrooms',
+        label: 'Bedrooms',
+        icon: 'bed-outline',
+        highlight: 'higher_better',
+        getValue: (p) => fmtNum(p.bedrooms),
+        getNumeric: (p) => p.bedrooms ?? null,
       },
       {
-        key: 'bathrooms', label: 'Bathrooms', icon: 'water-outline', highlight: 'higher_better',
-        getValue: p => fmtNum(p.bathrooms),
-        getNumeric: p => p.bathrooms ?? null,
+        key: 'bathrooms',
+        label: 'Bathrooms',
+        icon: 'water-outline',
+        highlight: 'higher_better',
+        getValue: (p) => fmtNum(p.bathrooms),
+        getNumeric: (p) => p.bathrooms ?? null,
       },
       {
-        key: 'balconies', label: 'Balconies', icon: 'sunny-outline', highlight: 'higher_better',
-        getValue: p => fmtNum(p.balconies),
-        getNumeric: p => p.balconies ?? null,
+        key: 'balconies',
+        label: 'Balconies',
+        icon: 'sunny-outline',
+        highlight: 'higher_better',
+        getValue: (p) => fmtNum(p.balconies),
+        getNumeric: (p) => p.balconies ?? null,
       },
       {
-        key: 'carpetArea', label: 'Carpet Area', icon: 'resize-outline', highlight: 'higher_better',
-        getValue: p => fmtArea(p.carpetArea),
-        getNumeric: p => p.carpetArea ?? null,
+        key: 'carpetArea',
+        label: 'Carpet Area',
+        icon: 'resize-outline',
+        highlight: 'higher_better',
+        getValue: (p) => fmtArea(p.carpetArea),
+        getNumeric: (p) => p.carpetArea ?? null,
       },
       {
-        key: 'builtUpArea', label: 'Built-up Area', icon: 'expand-outline', highlight: 'higher_better',
-        getValue: p => fmtArea(p.builtUpArea),
-        getNumeric: p => p.builtUpArea ?? null,
+        key: 'builtUpArea',
+        label: 'Built-up Area',
+        icon: 'expand-outline',
+        highlight: 'higher_better',
+        getValue: (p) => fmtArea(p.builtUpArea),
+        getNumeric: (p) => p.builtUpArea ?? null,
       },
     ],
   },
@@ -149,26 +156,41 @@ const SECTIONS: Section[] = [
     accentColor: '#8E44AD',
     rows: [
       {
-        key: 'furnished', label: 'Furnishing', icon: 'cube-outline', highlight: 'none',
-        getValue: p => fmtLabel(FURNISHED, p.furnishedStatus),
+        key: 'furnished',
+        label: 'Furnishing',
+        icon: 'cube-outline',
+        highlight: 'none',
+        getValue: (p) => fmtLabel(FURNISHED, p.furnishedStatus),
       },
       {
-        key: 'possession', label: 'Possession', icon: 'key-outline', highlight: 'none',
-        getValue: p => fmtLabel(POSSESSION, p.possessionStatus),
+        key: 'possession',
+        label: 'Availability',
+        icon: 'key-outline',
+        highlight: 'none',
+        getValue: (p) => fmtLabel(POSSESSION, p.possessionStatus),
       },
       {
-        key: 'floor', label: 'Floor', icon: 'business-outline', highlight: 'none',
-        getValue: p => fmtFloor(p),
+        key: 'floor',
+        label: 'Floor',
+        icon: 'business-outline',
+        highlight: 'none',
+        getValue: (p) => fmtFloor(p),
       },
       {
-        key: 'age', label: 'Property Age', icon: 'time-outline', highlight: 'lower_better',
-        getValue: p => p.ageOfProperty != null ? `${p.ageOfProperty} yr` : '—',
-        getNumeric: p => p.ageOfProperty ?? null,
+        key: 'age',
+        label: 'Property Age',
+        icon: 'time-outline',
+        highlight: 'lower_better',
+        getValue: (p) => (p.ageOfProperty != null ? `${p.ageOfProperty} yr` : '—'),
+        getNumeric: (p) => p.ageOfProperty ?? null,
       },
       {
-        key: 'parking', label: 'Parking', icon: 'car-outline', highlight: 'higher_better',
-        getValue: p => fmtParking(p),
-        getNumeric: p => {
+        key: 'parking',
+        label: 'Parking',
+        icon: 'car-outline',
+        highlight: 'higher_better',
+        getValue: (p) => fmtParking(p),
+        getNumeric: (p) => {
           if (p.parkingCovered == null && p.parkingOpen == null) return null;
           return (p.parkingCovered ?? 0) + (p.parkingOpen ?? 0);
         },
@@ -181,20 +203,32 @@ const SECTIONS: Section[] = [
     accentColor: '#16A085',
     rows: [
       {
-        key: 'kitchen', label: 'Kitchen', icon: 'restaurant-outline', highlight: 'none',
-        getValue: p => fmtLabel(KITCHEN, p.kitchenType),
+        key: 'kitchen',
+        label: 'Kitchen',
+        icon: 'restaurant-outline',
+        highlight: 'none',
+        getValue: (p) => fmtLabel(KITCHEN, p.kitchenType),
       },
       {
-        key: 'water', label: 'Water Supply', icon: 'water-outline', highlight: 'none',
-        getValue: p => fmtLabel(WATER, p.waterSupply),
+        key: 'water',
+        label: 'Water',
+        icon: 'water-outline',
+        highlight: 'none',
+        getValue: (p) => fmtLabel(WATER, p.waterSupply),
       },
       {
-        key: 'ownership', label: 'Ownership', icon: 'document-outline', highlight: 'none',
-        getValue: p => fmtLabel(OWNERSHIP, p.ownershipType),
+        key: 'ownership',
+        label: 'Ownership',
+        icon: 'document-outline',
+        highlight: 'none',
+        getValue: (p) => fmtLabel(OWNERSHIP, p.ownershipType),
       },
       {
-        key: 'facing', label: 'Facing', icon: 'compass-outline', highlight: 'none',
-        getValue: p => p.facingDirection?.replace(/_/g, ' ') ?? '—',
+        key: 'facing',
+        label: 'Facing',
+        icon: 'compass-outline',
+        highlight: 'none',
+        getValue: (p) => p.facingDirection?.replace(/_/g, ' ') ?? '—',
       },
     ],
   },
@@ -204,14 +238,20 @@ const SECTIONS: Section[] = [
     accentColor: '#E67E22',
     rows: [
       {
-        key: 'deposit', label: 'Deposit', icon: 'wallet-outline', highlight: 'lower_better',
-        getValue: p => fmtCurrency(p.depositAmount),
-        getNumeric: p => p.depositAmount ?? null,
+        key: 'deposit',
+        label: 'Deposit',
+        icon: 'wallet-outline',
+        highlight: 'lower_better',
+        getValue: (p) => fmtCurrency(p.depositAmount),
+        getNumeric: (p) => p.depositAmount ?? null,
       },
       {
-        key: 'maintenance', label: 'Maintenance', icon: 'construct-outline', highlight: 'lower_better',
-        getValue: p => fmtCurrency(p.maintenanceCharge),
-        getNumeric: p => p.maintenanceCharge ?? null,
+        key: 'maintenance',
+        label: 'Maintenance',
+        icon: 'construct-outline',
+        highlight: 'lower_better',
+        getValue: (p) => fmtCurrency(p.maintenanceCharge),
+        getNumeric: (p) => p.maintenanceCharge ?? null,
       },
     ],
   },
@@ -221,41 +261,51 @@ const SECTIONS: Section[] = [
     accentColor: '#27AE60',
     rows: [
       {
-        key: 'verified', label: 'Verified', icon: 'shield-checkmark-outline', highlight: 'none',
-        getValue: p => p.verified ? 'Yes' : 'No',
+        key: 'verified',
+        label: 'Verified',
+        icon: 'shield-checkmark-outline',
+        highlight: 'none',
+        getValue: (p) => (p.verified ? 'Yes' : 'No'),
         isBool: true,
-        getBool: p => p.verified,
+        getBool: (p) => p.verified,
       },
       {
-        key: 'premium', label: 'Premium', icon: 'star-outline', highlight: 'none',
-        getValue: p => p.premium ? 'Yes' : 'No',
+        key: 'premium',
+        label: 'Premium',
+        icon: 'star-outline',
+        highlight: 'none',
+        getValue: (p) => (p.premium ? 'Yes' : 'No'),
         isBool: true,
-        getBool: p => p.premium,
+        getBool: (p) => p.premium,
       },
       {
-        key: 'amenities', label: 'Amenities', icon: 'apps-outline', highlight: 'higher_better',
-        getValue: p => fmtNum(p.amenities?.length ?? 0),
-        getNumeric: p => p.amenities?.length ?? 0,
+        key: 'amenities',
+        label: 'Amenities',
+        icon: 'apps-outline',
+        highlight: 'higher_better',
+        getValue: (p) => fmtNum(p.amenities?.length ?? 0),
+        getNumeric: (p) => p.amenities?.length ?? 0,
       },
       {
-        key: 'location', label: 'Location', icon: 'location-outline', highlight: 'none',
-        getValue: p => [p.locality, p.city].filter(Boolean).join(', ') || '—',
+        key: 'location',
+        label: 'Location',
+        icon: 'location-outline',
+        highlight: 'none',
+        getValue: (p) => [p.locality, p.city].filter(Boolean).join(', ') || '—',
       },
     ],
   },
 ];
 
-const ALL_ROWS = SECTIONS.flatMap(s => s.rows);
-
 function getHighlights(row: RowDef, props: PropertyCompareDTO[]): ('best' | 'worst' | 'neutral')[] {
   if (row.highlight === 'none' || !row.getNumeric) return props.map(() => 'neutral');
-  const nums = props.map(p => row.getNumeric!(p));
-  const valid = nums.filter(n => n != null) as number[];
+  const nums = props.map((p) => row.getNumeric!(p));
+  const valid = nums.filter((n) => n != null) as number[];
   if (valid.length < 2) return props.map(() => 'neutral');
   const mn = Math.min(...valid);
   const mx = Math.max(...valid);
   if (mn === mx) return props.map(() => 'neutral');
-  return nums.map(n => {
+  return nums.map((n) => {
     if (n == null) return 'neutral';
     if (row.highlight === 'lower_better') return n === mn ? 'best' : n === mx ? 'worst' : 'neutral';
     return n === mx ? 'best' : n === mn ? 'worst' : 'neutral';
@@ -263,12 +313,17 @@ function getHighlights(row: RowDef, props: PropertyCompareDTO[]): ('best' | 'wor
 }
 
 const PropertyCard = ({
-  prop, colW, onRemove, canRemove,
+  prop,
+  colW,
+  onRemove,
+  canRemove,
 }: {
-  prop: PropertyCompareDTO; colW: number; onRemove: () => void; canRemove: boolean;
+  prop: PropertyCompareDTO;
+  colW: number;
+  onRemove: () => void;
+  canRemove: boolean;
 }) => (
   <View style={[styles.propCard, { width: colW }]}>
-
     <View style={styles.propImageWrap}>
       {prop.primaryImageUrl ? (
         <Image source={{ uri: prop.primaryImageUrl }} style={styles.propImage} />
@@ -279,12 +334,17 @@ const PropertyCard = ({
       )}
       <LinearGradient
         colors={['transparent', 'rgba(26,26,46,0.55)']}
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
 
       {prop.listingType && (
-        <View style={[styles.listingBadge, prop.listingType === 'RENT' ? styles.rentBadge : styles.saleBadge]}>
+        <View
+          style={[
+            styles.listingBadge,
+            prop.listingType === 'RENT' ? styles.rentBadge : styles.saleBadge,
+          ]}
+        >
           <Text style={styles.listingBadgeText}>{prop.listingType}</Text>
         </View>
       )}
@@ -304,7 +364,9 @@ const PropertyCard = ({
         {formatPrice(prop.price)}
         {prop.listingType === 'RENT' && <Text style={styles.propPriceUnit}>/mo</Text>}
       </Text>
-      <Text style={styles.propTitle} numberOfLines={2}>{prop.title}</Text>
+      <Text style={styles.propTitle} numberOfLines={2}>
+        {prop.title}
+      </Text>
       <View style={styles.propLocationRow}>
         <Ionicons name="location" size={10} color={colors.primary} />
         <Text style={styles.propLocationText} numberOfLines={1}>
@@ -325,16 +387,24 @@ const SectionHeader = ({ section, colCount }: { section: Section; colCount: numb
         </View>
       </View>
       <View style={[styles.sectionTitleCell, { width: colW * colCount }]}>
-        <Text style={[styles.sectionTitle, { color: section.accentColor }]}>{section.title.toUpperCase()}</Text>
+        <Text style={[styles.sectionTitle, { color: section.accentColor }]}>
+          {section.title.toUpperCase()}
+        </Text>
       </View>
     </View>
   );
 };
 
 const Cell = ({
-  row, prop, highlight, colW,
+  row,
+  prop,
+  highlight,
+  colW,
 }: {
-  row: RowDef; prop: PropertyCompareDTO; highlight: 'best' | 'worst' | 'neutral'; colW: number;
+  row: RowDef;
+  prop: PropertyCompareDTO;
+  highlight: 'best' | 'worst' | 'neutral';
+  colW: number;
 }) => {
   const isBest = highlight === 'best';
   const isWorst = highlight === 'worst';
@@ -345,9 +415,20 @@ const Cell = ({
   if (row.isBool && row.getBool) {
     const val = row.getBool(prop);
     return (
-      <View style={[styles.cell, { width: colW }, bg ? { backgroundColor: bg } : undefined,
-        borderColor ? { borderLeftColor: borderColor, borderLeftWidth: 2 } : undefined]}>
-        <View style={[styles.boolWrap, { backgroundColor: val ? colors.successSurface : colors.errorSurface }]}>
+      <View
+        style={[
+          styles.cell,
+          { width: colW },
+          bg ? { backgroundColor: bg } : undefined,
+          borderColor ? { borderLeftColor: borderColor, borderLeftWidth: 2 } : undefined,
+        ]}
+      >
+        <View
+          style={[
+            styles.boolWrap,
+            { backgroundColor: val ? colors.successSurface : colors.errorSurface },
+          ]}
+        >
           <Ionicons
             name={val ? 'checkmark-circle' : 'close-circle'}
             size={18}
@@ -362,18 +443,30 @@ const Cell = ({
   }
 
   return (
-    <View style={[styles.cell, { width: colW }, bg ? { backgroundColor: bg } : undefined,
-      borderColor ? { borderLeftColor: borderColor, borderLeftWidth: 2 } : undefined]}>
+    <View
+      style={[
+        styles.cell,
+        { width: colW },
+        bg ? { backgroundColor: bg } : undefined,
+        borderColor ? { borderLeftColor: borderColor, borderLeftWidth: 2 } : undefined,
+      ]}
+    >
       {(isBest || isWorst) && (
         <View style={[styles.highlightBadge, { backgroundColor: bg }]}>
-          <Ionicons
-            name={isBest ? 'trending-up' : 'trending-down'}
-            size={10}
-            color={textColor}
-          />
+          <Ionicons name={isBest ? 'trending-up' : 'trending-down'} size={10} color={textColor} />
         </View>
       )}
-      <Text style={[styles.cellText, { color: textColor, fontWeight: (isBest || isWorst) ? typography.fontWeight.bold : typography.fontWeight.medium }]} numberOfLines={2}>
+      <Text
+        style={[
+          styles.cellText,
+          {
+            color: textColor,
+            fontWeight:
+              isBest || isWorst ? typography.fontWeight.bold : typography.fontWeight.medium,
+          },
+        ]}
+        numberOfLines={2}
+      >
         {row.getValue(prop)}
       </Text>
     </View>
@@ -385,7 +478,9 @@ const LabelCell = ({ row }: { row: RowDef }) => (
     <View style={styles.labelIconWrap}>
       <Ionicons name={row.icon as any} size={12} color={colors.primary} />
     </View>
-    <Text style={styles.labelText} numberOfLines={2}>{row.label}</Text>
+    <Text style={styles.labelText} numberOfLines={2}>
+      {row.label}
+    </Text>
   </View>
 );
 
@@ -394,7 +489,13 @@ const CompareScreen = () => {
   const route = useRoute<any>();
   const { ids } = route.params as { ids: number[] };
 
-  const { data: properties = [], isLoading, isError, error, refetch } = useCompareFavoritesQuery(ids);
+  const {
+    data: properties = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useCompareFavoritesQuery(ids);
 
   const colW = useMemo(
     () => (SCREEN_WIDTH - LABEL_COL) / Math.max(properties.length, 2),
@@ -402,12 +503,13 @@ const CompareScreen = () => {
   );
 
   const handleRemove = (id: number) => {
-    const remaining = (properties.map(p => p.id) as number[]).filter(pid => pid !== id);
+    const remaining = (properties.map((p) => p.id) as number[]).filter((pid) => pid !== id);
     if (remaining.length < 2) navigation.goBack();
     else navigation.setParams({ ids: remaining });
   };
 
-  const TopBar = ({ subtitle }: { subtitle?: string }) => (
+  // A render helper, not a component: a component declared here remounted on every render.
+  const renderTopBar = (subtitle?: string) => (
     <View style={styles.topBar}>
       <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
         <Ionicons name="arrow-back" size={20} color={colors.text} />
@@ -425,7 +527,7 @@ const CompareScreen = () => {
   if (isLoading) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <TopBar />
+        {renderTopBar()}
         <View style={styles.center}>
           <View style={styles.loadingIconWrap}>
             <ActivityIndicator size="large" color={colors.primary} />
@@ -440,7 +542,7 @@ const CompareScreen = () => {
   if (isError || properties.length < 2) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <TopBar />
+        {renderTopBar()}
         <View style={styles.center}>
           <View style={styles.errorIconWrap}>
             <Ionicons name="alert-circle-outline" size={32} color={colors.error} />
@@ -459,16 +561,16 @@ const CompareScreen = () => {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-      <TopBar subtitle={`Comparing ${properties.length} ${properties.length === 1 ? 'property' : 'properties'}`} />
+      {renderTopBar(
+        `Comparing ${properties.length} ${properties.length === 1 ? 'property' : 'properties'}`,
+      )}
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-
         <View style={styles.headerRow}>
-
           <View style={[styles.headerCorner, { width: LABEL_COL }]}>
             <Ionicons name="stats-chart-outline" size={14} color={colors.primaryLight} />
           </View>
-          {properties.map(p => (
+          {properties.map((p) => (
             <PropertyCard
               key={p.id}
               prop={p}
@@ -479,7 +581,7 @@ const CompareScreen = () => {
           ))}
         </View>
 
-        {SECTIONS.map(section => (
+        {SECTIONS.map((section) => (
           <View key={section.title}>
             <SectionHeader section={section} colCount={properties.length} />
             {section.rows.map((row, rowIdx) => {
@@ -497,7 +599,7 @@ const CompareScreen = () => {
           </View>
         ))}
 
-        {properties.some(p => (p.amenities?.length ?? 0) > 0) && (
+        {properties.some((p) => (p.amenities?.length ?? 0) > 0) && (
           <View style={styles.amenitiesCard}>
             <View style={styles.amenitiesHeader}>
               <View style={[styles.sectionIconWrap, { backgroundColor: colors.primarySurface }]}>
@@ -517,15 +619,19 @@ const CompareScreen = () => {
                 >
                   <View style={styles.amenitiesColHeader}>
                     <Text style={styles.amenitiesColNum}>#{i + 1}</Text>
-                    <Text style={styles.amenitiesColTitle} numberOfLines={1}>{p.title}</Text>
+                    <Text style={styles.amenitiesColTitle} numberOfLines={1}>
+                      {p.title}
+                    </Text>
                   </View>
                   {(p.amenities ?? []).length === 0 ? (
                     <Text style={styles.noAmenity}>None listed</Text>
                   ) : (
-                    (p.amenities ?? []).map(a => (
+                    (p.amenities ?? []).map((a) => (
                       <View key={a.id} style={styles.amenityRow}>
                         <Ionicons name="checkmark-circle" size={12} color={colors.success} />
-                        <Text style={styles.amenityName} numberOfLines={1}>{a.name}</Text>
+                        <Text style={styles.amenityName} numberOfLines={1}>
+                          {a.name}
+                        </Text>
                       </View>
                     ))
                   )}
@@ -606,9 +712,12 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   backBtn: {
-    width: 38, height: 38, borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     backgroundColor: colors.backgroundSecondary,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   topBarTextWrap: { flex: 1 },
   topBarTitle: {
@@ -623,34 +732,57 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   topBarIconWrap: {
-    width: 38, height: 38, borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 12,
     backgroundColor: colors.primarySurface,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: spacing.xl },
   loadingIconWrap: {
-    width: 72, height: 72, borderRadius: 22,
+    width: 72,
+    height: 72,
+    borderRadius: 22,
     backgroundColor: colors.primarySurface,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 4,
   },
-  loadingText: { fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.semibold, color: colors.text },
+  loadingText: {
+    fontSize: typography.fontSize.lg,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.text,
+  },
   loadingSubtext: { fontSize: typography.fontSize.sm, color: colors.textSecondary },
   errorIconWrap: {
-    width: 72, height: 72, borderRadius: 22,
+    width: 72,
+    height: 72,
+    borderRadius: 22,
     backgroundColor: colors.errorSurface,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 4,
   },
-  errorTitle: { fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.bold, color: colors.text },
+  errorTitle: {
+    fontSize: typography.fontSize.lg,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.text,
+  },
   errorText: { fontSize: typography.fontSize.sm, color: colors.textSecondary, textAlign: 'center' },
   retryBtn: {
     backgroundColor: colors.primary,
-    paddingHorizontal: spacing.lg, paddingVertical: 10,
-    borderRadius: 12, marginTop: 4,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 10,
+    borderRadius: 12,
+    marginTop: 4,
   },
-  retryText: { color: colors.white, fontWeight: typography.fontWeight.bold, fontSize: typography.fontSize.sm },
+  retryText: {
+    color: colors.white,
+    fontWeight: typography.fontWeight.bold,
+    fontSize: typography.fontSize.sm,
+  },
 
   headerRow: {
     flexDirection: 'row',
@@ -688,21 +820,31 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   listingBadge: {
-    position: 'absolute', top: 8, left: 8,
-    paddingHorizontal: 7, paddingVertical: 3,
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
     borderRadius: 6,
   },
   saleBadge: { backgroundColor: colors.primary },
   rentBadge: { backgroundColor: '#2980B9' },
   listingBadgeText: {
-    fontSize: 9, fontWeight: typography.fontWeight.bold,
-    color: colors.white, letterSpacing: 0.4,
+    fontSize: 9,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.white,
+    letterSpacing: 0.4,
   },
   removePropBtn: {
-    position: 'absolute', top: 8, right: 8,
-    width: 22, height: 22, borderRadius: 11,
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     backgroundColor: 'rgba(0,0,0,0.5)',
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   propCardBody: {
     padding: 10,
@@ -756,8 +898,11 @@ const styles = StyleSheet.create({
     borderRightColor: colors.border,
   },
   sectionIconWrap: {
-    width: 26, height: 26, borderRadius: 8,
-    alignItems: 'center', justifyContent: 'center',
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sectionTitleCell: {
     paddingHorizontal: spacing.sm,
@@ -790,9 +935,12 @@ const styles = StyleSheet.create({
     borderRightColor: colors.border,
   },
   labelIconWrap: {
-    width: 26, height: 26, borderRadius: 8,
+    width: 26,
+    height: 26,
+    borderRadius: 8,
     backgroundColor: colors.primarySurface,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
     flexShrink: 0,
   },
   labelText: {
@@ -813,8 +961,11 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   highlightBadge: {
-    width: 18, height: 18, borderRadius: 5,
-    alignItems: 'center', justifyContent: 'center',
+    width: 18,
+    height: 18,
+    borderRadius: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cellText: {
     fontSize: 12,
@@ -888,7 +1039,9 @@ const styles = StyleSheet.create({
     fontWeight: typography.fontWeight.bold,
     color: colors.white,
     backgroundColor: colors.primary,
-    width: 16, height: 16, borderRadius: 5,
+    width: 16,
+    height: 16,
+    borderRadius: 5,
     textAlign: 'center',
     lineHeight: 16,
   },
@@ -953,8 +1106,11 @@ const styles = StyleSheet.create({
     borderColor: colors.borderLight,
   },
   legendSwatch: {
-    width: 32, height: 32, borderRadius: 10,
-    alignItems: 'center', justifyContent: 'center',
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
     flexShrink: 0,
   },
   legendTextWrap: { flex: 1 },

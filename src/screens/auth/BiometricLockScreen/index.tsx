@@ -5,7 +5,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useDispatch, useSelector } from 'react-redux';
 import { colors, typography, spacing } from '@/theme';
 import { unlockWithBiometrics, logout } from '@/store/slices/authSlice';
-import { BIOMETRIC_ICON, formatBiometricLabel, getFriendlyBiometricError } from '@/utils/biometric/biometricService';
+import {
+  BIOMETRIC_ICON,
+  formatBiometricLabel,
+  getFriendlyBiometricError,
+} from '@/utils/biometric/biometricService';
 import type { AppDispatch, RootState } from '@/store';
 
 const BiometricLockScreen = () => {
@@ -48,11 +52,11 @@ const BiometricLockScreen = () => {
       </View>
 
       <Text style={styles.title}>Welcome back{user?.firstName ? `, ${user.firstName}` : ''}</Text>
-      <Text style={styles.subtitle}>Use {label} to unlock PropertyApp</Text>
+      <Text style={styles.subtitle}>
+        Use {biometricTypes.length === 1 ? label : 'your biometrics'} to unlock PropertyApp
+      </Text>
 
-      {friendlyError ? (
-        <Text style={styles.errorText}>{friendlyError}</Text>
-      ) : null}
+      {friendlyError ? <Text style={styles.errorText}>{friendlyError}</Text> : null}
 
       <TouchableOpacity
         style={styles.primaryBtn}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import CreateListingScreen from '../CreateListingScreen';
 import { PropertyService } from '@/api/services/property.service';
@@ -26,45 +27,57 @@ const HOUSTON_LOCALITY = { id: 9, name: 'Midtown', cityId: 2 };
 // selectedCity — this is exactly the reported bug's starting state.
 const setup = () => {
   (useSelector as unknown as jest.Mock).mockImplementation((selector: any) =>
-    selector({ location: { selectedCity: null } })
+    selector({ location: { selectedCity: null } }),
   );
   const navigation = { navigate: jest.fn(), goBack: jest.fn() };
   return { navigation };
 };
 
 const goToAddressStep = async (screen: ReturnType<typeof render>) => {
-  fireEvent.changeText(screen.getByPlaceholderText('e.g. 3BHK Apartment in Bandra'), 'Test Listing');
+  fireEvent.changeText(screen.getByPlaceholderText('e.g. 3-bed condo in Zilker'), 'Test Listing');
   fireEvent.changeText(
     screen.getByPlaceholderText(/Describe the property in detail/),
-    'A lovely test property description.'
+    'A lovely test property description.',
   );
   fireEvent.changeText(screen.getByPlaceholderText('e.g. 5000000'), '500000');
   fireEvent.press(await screen.findByText('Apartment'));
   fireEvent.press(screen.getByText('Next Step'));
 };
 
+const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+const withClient = ({ children }: { children: React.ReactNode }) => (
+  <QueryClientProvider client={client}>{children}</QueryClientProvider>
+);
+
 describe('CreateListingScreen city picker (Seller neighbourhood-selection bug)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (PropertyService.getPropertyTypes as jest.Mock).mockResolvedValue({ data: { data: [PROPERTY_TYPE] } });
-    (LocationService.getCities as jest.Mock).mockResolvedValue({ data: { data: [AUSTIN, HOUSTON] } });
+    (PropertyService.getPropertyTypes as jest.Mock).mockResolvedValue({
+      data: { data: [PROPERTY_TYPE] },
+    });
+    (LocationService.getCities as jest.Mock).mockResolvedValue({
+      data: { data: [AUSTIN, HOUSTON] },
+    });
     (LocationService.getLocalities as jest.Mock).mockResolvedValue({ data: { data: [] } });
   });
 
   it('shows "select a city first" and no locality list when no city has been chosen', async () => {
     const { navigation } = setup();
-    const screen = render(<CreateListingScreen navigation={navigation} />);
+    const screen = render(<CreateListingScreen navigation={navigation} />, { wrapper: withClient });
     await goToAddressStep(screen);
 
-    fireEvent.press(screen.getByText('Select neighbourhood'));
-    expect(await screen.findByText('Select a city first.')).toBeTruthy();
+    fireEvent.press(screen.getByText('Select a city first'));
+    expect(screen.queryByText('Select Neighbourhood')).toBeNull();
+    expect(LocationService.getLocalities).not.toHaveBeenCalled();
   });
 
   it('lets the user open a city picker, choose a city, and then pick a neighbourhood for it', async () => {
-    (LocationService.getLocalities as jest.Mock).mockResolvedValue({ data: { data: [HOUSTON_LOCALITY] } });
+    (LocationService.getLocalities as jest.Mock).mockResolvedValue({
+      data: { data: [HOUSTON_LOCALITY] },
+    });
 
     const { navigation } = setup();
-    const screen = render(<CreateListingScreen navigation={navigation} />);
+    const screen = render(<CreateListingScreen navigation={navigation} />, { wrapper: withClient });
     await goToAddressStep(screen);
 
     // No "header" city selector exists elsewhere — this in-screen picker is the only entry point.
@@ -86,13 +99,19 @@ describe('CreateListingScreen city picker (Seller neighbourhood-selection bug)',
     let resolveAustin!: (value: any) => void;
     let resolveHouston!: (value: any) => void;
     (LocationService.getLocalities as jest.Mock).mockImplementation((cityId: number) => {
-      if (cityId === AUSTIN.id) return new Promise(res => { resolveAustin = res; });
-      if (cityId === HOUSTON.id) return new Promise(res => { resolveHouston = res; });
+      if (cityId === AUSTIN.id)
+        return new Promise((res) => {
+          resolveAustin = res;
+        });
+      if (cityId === HOUSTON.id)
+        return new Promise((res) => {
+          resolveHouston = res;
+        });
       return Promise.resolve({ data: { data: [] } });
     });
 
     const { navigation } = setup();
-    const screen = render(<CreateListingScreen navigation={navigation} />);
+    const screen = render(<CreateListingScreen navigation={navigation} />, { wrapper: withClient });
     await goToAddressStep(screen);
 
     // Pick Austin, then switch to Houston before Austin's request has resolved.
@@ -102,8 +121,12 @@ describe('CreateListingScreen city picker (Seller neighbourhood-selection bug)',
     fireEvent.press(await screen.findByText('Houston'));
 
     // Houston's (the current city's) response arrives first; Austin's stale one arrives after.
-    await act(async () => { resolveHouston({ data: { data: [HOUSTON_LOCALITY] } }); });
-    await act(async () => { resolveAustin({ data: { data: [AUSTIN_LOCALITY] } }); });
+    await act(async () => {
+      resolveHouston({ data: { data: [HOUSTON_LOCALITY] } });
+    });
+    await act(async () => {
+      resolveAustin({ data: { data: [AUSTIN_LOCALITY] } });
+    });
 
     fireEvent.press(screen.getByText('Select neighbourhood'));
     expect(await screen.findByText('Midtown')).toBeTruthy();

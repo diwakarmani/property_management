@@ -5,24 +5,84 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSelector } from 'react-redux';
 import { colors, typography, spacing } from '@/theme';
 import { useRealtorStatsQuery } from '@/api/hooks/useStats';
+import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import AsyncBoundary from '@/components/common/AsyncBoundary';
 import type { RootState } from '@/store';
 
-const formatNumber = (n: number) => n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
+const formatNumber = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
 
 const STAT_CONFIG = [
-  { key: 'activeListings',   icon: 'list',           label: 'Active',    color: colors.primary,  bg: colors.primarySurface, tabKey: 'ACTIVE' },
-  { key: 'draftListings',    icon: 'document-text',  label: 'Drafts',    color: '#64748B',       bg: '#F1F5F9',            tabKey: 'DRAFT' },
-  { key: 'pendingApprovals', icon: 'time',           label: 'Pending',   color: colors.warning,  bg: colors.warningSurface, tabKey: 'PENDING_APPROVAL' },
-  { key: 'soldCount',        icon: 'checkmark-done', label: 'Sold',      color: colors.success,  bg: colors.successSurface, tabKey: 'SOLD' },
-  { key: 'rentedCount',      icon: 'home',           label: 'Rented',    color: '#8B5CF6',       bg: '#F5F3FF',            tabKey: 'RENTED' },
-  { key: 'totalViews',       icon: 'eye',            label: 'Views',     color: colors.info,     bg: colors.infoSurface,   tabKey: null },
+  {
+    key: 'activeListings',
+    icon: 'list',
+    label: 'Active',
+    color: colors.primary,
+    bg: colors.primarySurface,
+    tabKey: 'ACTIVE',
+  },
+  {
+    key: 'draftListings',
+    icon: 'document-text',
+    label: 'Drafts',
+    color: '#64748B',
+    bg: '#F1F5F9',
+    tabKey: 'DRAFT',
+  },
+  {
+    key: 'pendingApprovals',
+    icon: 'time',
+    label: 'Pending',
+    color: colors.warning,
+    bg: colors.warningSurface,
+    tabKey: 'PENDING_APPROVAL',
+  },
+  {
+    key: 'soldCount',
+    icon: 'checkmark-done',
+    label: 'Sold',
+    color: colors.success,
+    bg: colors.successSurface,
+    tabKey: 'SOLD',
+  },
+  {
+    key: 'rentedCount',
+    icon: 'home',
+    label: 'Rented',
+    color: '#8B5CF6',
+    bg: '#F5F3FF',
+    tabKey: 'RENTED',
+  },
+  {
+    key: 'totalViews',
+    icon: 'eye',
+    label: 'Views',
+    color: colors.info,
+    bg: colors.infoSurface,
+    tabKey: null,
+  },
 ];
 
 const StatCard = ({
-  icon, label, value, color, bg, onPress,
-}: { icon: string; label: string; value: string; color: string; bg: string; onPress?: () => void }) => (
-  <TouchableOpacity style={styles.statCard} onPress={onPress} activeOpacity={onPress ? 0.75 : 1} disabled={!onPress}>
+  icon,
+  label,
+  value,
+  color,
+  bg,
+  onPress,
+}: {
+  icon: string;
+  label: string;
+  value: string;
+  color: string;
+  bg: string;
+  onPress?: () => void;
+}) => (
+  <TouchableOpacity
+    style={styles.statCard}
+    onPress={onPress}
+    activeOpacity={onPress ? 0.75 : 1}
+    disabled={!onPress}
+  >
     <View style={[styles.statIconWrap, { backgroundColor: bg }]}>
       <Ionicons name={icon as any} size={20} color={color} />
     </View>
@@ -34,8 +94,9 @@ const StatCard = ({
 const RealtorDashboardScreen = ({ navigation }: any) => {
   const user = useSelector((state: RootState) => state.auth.user);
   const { data: stats, isLoading, isError, error, refetch, isFetching } = useRealtorStatsQuery();
+  useRefetchOnFocus(refetch);
   const errorMessage = isError
-    ? (error as any)?.response?.data?.message ?? 'Could not load dashboard stats.'
+    ? ((error as any)?.response?.data?.message ?? 'Could not load dashboard stats.')
     : null;
 
   return (
@@ -46,12 +107,13 @@ const RealtorDashboardScreen = ({ navigation }: any) => {
         refreshControl={
           <RefreshControl
             refreshing={isFetching && !isLoading}
-            onRefresh={() => refetch()}
+            onRefresh={() => {
+              void refetch();
+            }}
             tintColor={colors.primary}
           />
         }
       >
-
         <LinearGradient
           colors={[colors.primary, colors.gradientMid, colors.gradientEnd]}
           start={{ x: 0, y: 0 }}
@@ -65,12 +127,15 @@ const RealtorDashboardScreen = ({ navigation }: any) => {
           </View>
           <View style={styles.heroTextWrap}>
             <Text style={styles.heroGreeting}>Welcome back,</Text>
-            <Text style={styles.heroName}>{user?.firstName ?? 'Realtor'} 👋</Text>
+            <Text style={styles.heroName}>{user?.firstName ?? 'Agent'} 👋</Text>
           </View>
           <View style={styles.heroTotalBadge}>
             <Text style={styles.heroTotalValue}>
-              {(stats?.activeListings ?? 0) + (stats?.draftListings ?? 0) +
-               (stats?.pendingApprovals ?? 0) + (stats?.soldCount ?? 0) + (stats?.rentedCount ?? 0)}
+              {(stats?.activeListings ?? 0) +
+                (stats?.draftListings ?? 0) +
+                (stats?.pendingApprovals ?? 0) +
+                (stats?.soldCount ?? 0) +
+                (stats?.rentedCount ?? 0)}
             </Text>
             <Text style={styles.heroTotalLabel}>Total</Text>
           </View>
@@ -84,15 +149,22 @@ const RealtorDashboardScreen = ({ navigation }: any) => {
                 key={key}
                 icon={icon}
                 label={label}
-                value={formatNumber(stats?.[key as keyof typeof stats] as number ?? 0)}
+                value={formatNumber((stats?.[key as keyof typeof stats] as number) ?? 0)}
                 color={color}
                 bg={bg}
-                onPress={tabKey ? () => navigation.navigate('MyListings', { screen: 'MyListingsMain', params: { initialTab: tabKey } }) : undefined}
+                onPress={
+                  tabKey
+                    ? () =>
+                        navigation.navigate('MyListings', {
+                          screen: 'MyListingsMain',
+                          params: { initialTab: tabKey },
+                        })
+                    : undefined
+                }
               />
             ))}
           </View>
         </View>
-
       </ScrollView>
     </AsyncBoundary>
   );
@@ -186,7 +258,6 @@ const styles = StyleSheet.create({
     fontWeight: typography.fontWeight.medium,
     textAlign: 'center',
   },
-
 });
 
 export default RealtorDashboardScreen;

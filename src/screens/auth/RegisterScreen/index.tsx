@@ -17,7 +17,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useForm, Controller } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useDispatch, useSelector } from 'react-redux';
-import { register as registerUser, clearError } from '@/store/slices/authSlice';
+import {
+  register as registerUser,
+  clearError,
+  sendOtp,
+  setPendingAction,
+} from '@/store/slices/authSlice';
+import AuthCloseButton from '@/components/common/AuthCloseButton';
+import type { SignUpPath } from '@/hooks/useRequireAuth';
 import { registerSchema } from '@/utils/validation/authValidation';
 import { colors, typography, spacing } from '@/theme';
 import Button from '@/components/common/Button';
@@ -25,31 +32,50 @@ import Input from '@/components/common/Input';
 import type { AppDispatch, RootState } from '@/store';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { AuthStackParamList } from '@/navigation/types';
+import { useSheetBottomPadding } from '@/hooks/useSheetBottomPadding';
 
 type RegisterScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList, 'Register'>;
 
 interface Props {
   navigation: RegisterScreenNavigationProp;
+  route?: { params?: { path?: SignUpPath } };
 }
 
-const COUNTRY_CODES = [
-  { code: '+1',   flag: '🇺🇸', label: 'USA / Canada' },
-  { code: '+44',  flag: '🇬🇧', label: 'United Kingdom' },
-  { code: '+61',  flag: '🇦🇺', label: 'Australia' },
-  { code: '+91',  flag: '🇮🇳', label: 'India' },
-  { code: '+971', flag: '🇦🇪', label: 'UAE' },
-  { code: '+65',  flag: '🇸🇬', label: 'Singapore' },
-  { code: '+49',  flag: '🇩🇪', label: 'Germany' },
-  { code: '+33',  flag: '🇫🇷', label: 'France' },
+// Two ways in, one account (ADR-0008): both create a BUYER account; the agent path
+// goes on to the agent application after sign-in.
+const PATHS: { key: SignUpPath; label: string; icon: any }[] = [
+  { key: 'buyer', label: 'Looking for a home', icon: 'home-outline' },
+  { key: 'agent', label: "I'm an agent", icon: 'briefcase-outline' },
 ];
 
-const RegisterScreen: React.FC<Props> = ({ navigation }) => {
+const COUNTRY_CODES = [
+  { code: '+1', flag: '🇺🇸', label: 'USA / Canada' },
+  { code: '+44', flag: '🇬🇧', label: 'United Kingdom' },
+  { code: '+61', flag: '🇦🇺', label: 'Australia' },
+  { code: '+91', flag: '🇮🇳', label: 'India' },
+  { code: '+971', flag: '🇦🇪', label: 'UAE' },
+  { code: '+65', flag: '🇸🇬', label: 'Singapore' },
+  { code: '+49', flag: '🇩🇪', label: 'Germany' },
+  { code: '+33', flag: '🇫🇷', label: 'France' },
+];
+
+const RegisterScreen: React.FC<Props> = ({ navigation, route }) => {
+  const sheetPad = useSheetBottomPadding(36);
   const dispatch = useDispatch<AppDispatch>();
+  const [path, setPath] = useState<SignUpPath>(route?.params?.path ?? 'buyer');
+  const choosePath = (next: SignUpPath) => {
+    setPath(next);
+    dispatch(setPendingAction(next === 'agent' ? { type: 'applyAsAgent' } : null));
+  };
   const { loading, error } = useSelector((state: RootState) => state.auth);
   const [countryCode, setCountryCode] = useState('+1');
   const [codePickerVisible, setCodePickerVisible] = useState(false);
 
-  const { control, handleSubmit, formState: { errors } } = useForm({
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
     resolver: yupResolver(registerSchema),
   });
 
@@ -66,13 +92,23 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
     };
     const result = await dispatch(registerUser(payload));
     if (registerUser.fulfilled.match(result)) {
-      Alert.alert(
-        'Registration Successful',
-        'Please check your email to verify your account, then log in.',
-        [{ text: 'Go to Login', onPress: () => navigation.navigate('Login') }]
-      );
+      if (path === 'agent') dispatch(setPendingAction({ type: 'applyAsAgent' }));
+      // A code to the new email confirms it and signs the person in (ADR-0008 Am. 2).
+      const sent = await dispatch(sendOtp({ identifier: payload.email }));
+      if (sendOtp.fulfilled.match(sent)) {
+        navigation.navigate('OTPVerification', { identifier: payload.email });
+      } else {
+        Alert.alert(
+          'Account created',
+          'We could not send your sign-in code just now. Sign in with your email and password after confirming your email.',
+          [{ text: 'Go to sign in', onPress: () => navigation.navigate('Login') }],
+        );
+      }
     } else {
-      Alert.alert('Registration Failed', (result.payload as string) || error || 'Please try again.');
+      Alert.alert(
+        'Registration Failed',
+        (result.payload as string) || error || 'Please try again.',
+      );
     }
   };
 
@@ -81,7 +117,6 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
       style={styles.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-
       <LinearGradient
         colors={[colors.primaryDark, colors.primary, colors.gradientEnd]}
         start={{ x: 0, y: 0 }}
@@ -93,9 +128,16 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
             <Ionicons name="person-add" size={28} color={colors.primary} />
           </View>
         </View>
-        <Text style={styles.heroTitle}>Create Account</Text>
-        <Text style={styles.heroSubtitle}>Join thousands finding their dream home</Text>
+        <Text style={styles.heroTitle}>
+          {path === 'agent' ? 'Join as an agent' : 'Create Account'}
+        </Text>
+        <Text style={styles.heroSubtitle}>
+          {path === 'agent'
+            ? 'Create your account, then apply with your license details'
+            : 'Join thousands finding their dream home'}
+        </Text>
       </LinearGradient>
+      <AuthCloseButton navigation={navigation} />
 
       <ScrollView
         style={styles.scroll}
@@ -104,6 +146,30 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.card}>
+          <View style={styles.pathRow} accessibilityRole="radiogroup">
+            {PATHS.map((p) => {
+              const selected = p.key === path;
+              return (
+                <TouchableOpacity
+                  key={p.key}
+                  style={[styles.pathOption, selected && styles.pathOptionSelected]}
+                  onPress={() => choosePath(p.key)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  testID={`signup-path-${p.key}`}
+                >
+                  <Ionicons
+                    name={p.icon}
+                    size={18}
+                    color={selected ? colors.primary : colors.textSecondary}
+                  />
+                  <Text style={[styles.pathLabel, selected && styles.pathLabelSelected]}>
+                    {p.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
           <Text style={styles.cardTitle}>Your details</Text>
           <Text style={styles.cardSubtitle}>Fill in the information below to get started</Text>
 
@@ -168,7 +234,7 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
                   activeOpacity={0.7}
                 >
                   <Text style={phoneStyles.codeText}>
-                    {COUNTRY_CODES.find(c => c.code === countryCode)?.flag ?? '🇺🇸'} {countryCode}
+                    {COUNTRY_CODES.find((c) => c.code === countryCode)?.flag ?? '🇺🇸'} {countryCode}
                   </Text>
                   <Ionicons name="chevron-down" size={12} color={colors.textSecondary} />
                 </TouchableOpacity>
@@ -188,9 +254,7 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
                   )}
                 />
               </View>
-              {!!errors.phone && (
-                <Text style={phoneStyles.errorText}>{errors.phone.message}</Text>
-              )}
+              {!!errors.phone && <Text style={phoneStyles.errorText}>{errors.phone.message}</Text>}
             </View>
 
             <Modal
@@ -204,11 +268,11 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
                 activeOpacity={1}
                 onPress={() => setCodePickerVisible(false)}
               >
-                <View style={phoneStyles.pickerSheet}>
+                <View style={[phoneStyles.pickerSheet, sheetPad]}>
                   <Text style={phoneStyles.pickerTitle}>Select Country Code</Text>
                   <FlatList
                     data={COUNTRY_CODES}
-                    keyExtractor={item => item.code}
+                    keyExtractor={(item) => item.code}
                     renderItem={({ item }) => (
                       <TouchableOpacity
                         style={[
@@ -221,7 +285,7 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
                         }}
                       >
                         <Text style={phoneStyles.codeOptionText}>
-                          {item.flag}  {item.code}  {item.label}
+                          {item.flag} {item.code} {item.label}
                         </Text>
                         {item.code === countryCode && (
                           <Ionicons name="checkmark" size={16} color={colors.primary} />
@@ -245,7 +309,7 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
                   error={errors.password?.message}
                   secureTextEntry
                   leftIcon="lock-closed-outline"
-                  hint="Minimum 8 characters"
+                  hint="At least 8 characters, with upper and lower case, a number and a symbol"
                 />
               )}
             />
@@ -254,17 +318,12 @@ const RegisterScreen: React.FC<Props> = ({ navigation }) => {
           <View style={styles.termsRow}>
             <Ionicons name="shield-checkmark-outline" size={14} color={colors.success} />
             <Text style={styles.termsText}>
-              By signing up, you agree to our{' '}
-              <Text style={styles.termsLink}>Terms of Service</Text>
-              {' '}and{' '}
-              <Text style={styles.termsLink}>Privacy Policy</Text>
+              By signing up, you agree to our <Text style={styles.termsLink}>Terms of Service</Text>{' '}
+              and <Text style={styles.termsLink}>Privacy Policy</Text>
             </Text>
           </View>
 
-          <Button
-            onPress={handleSubmit(onSubmit)}
-            style={styles.registerButton}
-          >
+          <Button onPress={handleSubmit(onSubmit)} style={styles.registerButton}>
             Create Account
           </Button>
 
@@ -336,6 +395,39 @@ const styles = StyleSheet.create({
     fontWeight: typography.fontWeight.bold,
     color: colors.text,
     marginBottom: 4,
+  },
+  pathRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  pathOption: {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  pathOptionSelected: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySurface,
+  },
+  pathLabel: {
+    flexShrink: 1,
+    fontSize: typography.fontSize.sm,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  pathLabelSelected: {
+    color: colors.primary,
   },
   cardSubtitle: {
     fontSize: typography.fontSize.sm,

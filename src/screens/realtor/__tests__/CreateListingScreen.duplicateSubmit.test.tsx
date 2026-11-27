@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { useSelector } from 'react-redux';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import CreateListingScreen from '../CreateListingScreen';
 import { PropertyService } from '@/api/services/property.service';
@@ -24,7 +25,7 @@ const LOCALITY = { id: 5, name: 'Downtown' };
 
 const setup = () => {
   (useSelector as unknown as jest.Mock).mockImplementation((selector: any) =>
-    selector({ location: { selectedCity: SELECTED_CITY } })
+    selector({ location: { selectedCity: SELECTED_CITY } }),
   );
   const navigation = { navigate: jest.fn(), goBack: jest.fn() };
   return { navigation };
@@ -32,16 +33,19 @@ const setup = () => {
 
 // Advances the form through steps 1-3 up to the final "Save as Draft" submit button on step 4.
 const advanceToSubmitStep = async (screen: ReturnType<typeof render>) => {
-  fireEvent.changeText(screen.getByPlaceholderText('e.g. 3BHK Apartment in Bandra'), 'Test Listing');
+  fireEvent.changeText(screen.getByPlaceholderText('e.g. 3-bed condo in Zilker'), 'Test Listing');
   fireEvent.changeText(
     screen.getByPlaceholderText(/Describe the property in detail/),
-    'A lovely test property description.'
+    'A lovely test property description.',
   );
   fireEvent.changeText(screen.getByPlaceholderText('e.g. 5000000'), '500000');
   fireEvent.press(await screen.findByText('Apartment'));
   fireEvent.press(screen.getByText('Next Step'));
 
-  fireEvent.changeText(await screen.findByPlaceholderText('Building name, street, area'), '123 Main St');
+  fireEvent.changeText(
+    await screen.findByPlaceholderText('Building name, street, area'),
+    '123 Main St',
+  );
   fireEvent.press(screen.getByText('Select neighbourhood'));
   fireEvent.press(await screen.findByText('Downtown'));
   fireEvent.press(screen.getByText('Next Step'));
@@ -51,10 +55,17 @@ const advanceToSubmitStep = async (screen: ReturnType<typeof render>) => {
   return screen.findByText('Save as Draft');
 };
 
+const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+const withClient = ({ children }: { children: React.ReactNode }) => (
+  <QueryClientProvider client={client}>{children}</QueryClientProvider>
+);
+
 describe('CreateListingScreen submit guard (Bug 9)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (PropertyService.getPropertyTypes as jest.Mock).mockResolvedValue({ data: { data: [PROPERTY_TYPE] } });
+    (PropertyService.getPropertyTypes as jest.Mock).mockResolvedValue({
+      data: { data: [PROPERTY_TYPE] },
+    });
     (LocationService.getLocalities as jest.Mock).mockResolvedValue({ data: { data: [LOCALITY] } });
     (LocationService.getCities as jest.Mock).mockResolvedValue({ data: { data: [] } });
   });
@@ -62,11 +73,13 @@ describe('CreateListingScreen submit guard (Bug 9)', () => {
   it('calls createProperty exactly once even when the submit button is pressed twice before the response resolves', async () => {
     let resolveCreate!: (value: any) => void;
     (PropertyService.createProperty as jest.Mock).mockReturnValue(
-      new Promise((res) => { resolveCreate = res; })
+      new Promise((res) => {
+        resolveCreate = res;
+      }),
     );
 
     const { navigation } = setup();
-    const screen = render(<CreateListingScreen navigation={navigation} />);
+    const screen = render(<CreateListingScreen navigation={navigation} />, { wrapper: withClient });
     const submitButton = await advanceToSubmitStep(screen);
 
     // Fire both taps synchronously, before any state update / re-render can commit —
@@ -87,7 +100,7 @@ describe('CreateListingScreen submit guard (Bug 9)', () => {
     });
 
     const { navigation } = setup();
-    const screen = render(<CreateListingScreen navigation={navigation} />);
+    const screen = render(<CreateListingScreen navigation={navigation} />, { wrapper: withClient });
     const submitButton = await advanceToSubmitStep(screen);
 
     fireEvent.press(submitButton);

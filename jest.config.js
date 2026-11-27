@@ -16,4 +16,19 @@ module.exports = {
   ],
   testMatch: ['**/__tests__/**/*.test.[jt]s?(x)', '**/*.test.[jt]s?(x)'],
   clearMocks: true,
+  // A cold run (always the case in CI) transforms React Native and Expo inside the first test of
+  // each suite, which can pass Jest's 5 s default on its own. Slow tests still fail at 20 s.
+  testTimeout: 20000,
+  // Coverage counts every source file, tested or not. The floor is a ratchet (ADR-0013):
+  // raise it when coverage rises, never lower it. Measured at S5: lines 49.94%, statements 47.65%,
+  // branches 36.91%, functions 33.00%.
+  collectCoverageFrom: [
+    'src/**/*.{ts,tsx}',
+    '!src/**/__tests__/**',
+    '!src/**/*.d.ts',
+    '!src/api/types/**',
+  ],
+  coverageThreshold: {
+    global: { lines: 58, statements: 56, branches: 46, functions: 41 },
+  },
 };

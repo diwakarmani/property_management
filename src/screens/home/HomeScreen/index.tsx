@@ -13,12 +13,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSelector } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
 import { useHomeFeedQuery } from '@/api/hooks/useDiscovery';
-import { useFavoriteIdsSet, useAddFavoriteMutation, useRemoveFavoriteMutation } from '@/api/hooks/useFavorites';
+import { useListingHearts } from '@/api/hooks/useFavorites';
 import { colors, spacing, typography } from '@/theme';
 import PropertyCard from '@/components/property/PropertyCard';
 import type { RootState } from '@/store';
 import type { PropertyCardDTO } from '@/api/types/discovery.types';
-import { isBuyerExperience } from '@/utils/rbac/permissions';
 
 type SectionKey = 'POPULAR' | 'RECOMMENDED' | 'NEAREST';
 
@@ -28,28 +27,27 @@ const SECTIONS: { key: SectionKey; title: string; subtitle: string; icon: string
   { key: 'NEAREST', title: 'Nearest', subtitle: 'Closest to you', icon: 'navigate' },
 ];
 
+// Buy and Rent shortcuts open Search already filtered (S7).
+const LISTING_INTENTS = [
+  { type: 'SALE', label: 'Buy', icon: 'key-outline', a11y: 'Homes for sale' },
+  { type: 'RENT', label: 'Rent', icon: 'calendar-outline', a11y: 'Homes for rent' },
+] as const;
+
 const HomeScreen = ({ navigation }: any) => {
   const { selectedCity, coordinates } = useSelector((state: RootState) => state.location);
   const firstName = useSelector((state: RootState) => state.auth.user?.firstName);
-  const isBuyer = useSelector((state: RootState) =>
-    isBuyerExperience(state.auth.user?.roles, state.auth.activeRole)
-  );
+  const { showHearts, favoriteIds, toggle: toggleFavorite } = useListingHearts();
 
-  const { ids: favoriteIds, isLoading: idsLoading } = useFavoriteIdsSet(isBuyer);
-  const addFavorite = useAddFavoriteMutation();
-  const removeFavorite = useRemoveFavoriteMutation();
-  const isToggling = addFavorite.isPending || removeFavorite.isPending;
-
-  const toggleFavorite = (id: number) => {
-    if (idsLoading || isToggling) return;
-    if (favoriteIds.has(id)) removeFavorite.mutate(id);
-    else addFavorite.mutate(id);
-  };
-
-  const { data: home, isLoading, isError, isFetching, refetch } = useHomeFeedQuery(
+  const {
+    data: home,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useHomeFeedQuery(
     selectedCity?.name,
     coordinates.latitude ?? undefined,
-    coordinates.longitude ?? undefined
+    coordinates.longitude ?? undefined,
   );
 
   const sectionData = (key: SectionKey): PropertyCardDTO[] => {
@@ -61,23 +59,39 @@ const HomeScreen = ({ navigation }: any) => {
 
   const allEmpty = !!home && SECTIONS.every((s) => sectionData(s.key).length === 0);
 
-  const Hero = () => (
+  const renderHero = () => (
     <LinearGradient
       colors={[colors.primary, colors.gradientMid, colors.gradientEnd]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.hero}
     >
-
       <View style={styles.heroTopRow}>
         <View>
-          <Text style={styles.greeting}>
-            Hello{firstName ? `, ${firstName}` : ''} 👋
-          </Text>
+          <Text style={styles.greeting}>Hello{firstName ? `, ${firstName}` : ''} 👋</Text>
           <Text style={styles.heroTitle}>Find your{'\n'}dream home</Text>
         </View>
       </View>
-
+      <View style={styles.intentRow}>
+        {LISTING_INTENTS.map((intent) => (
+          <TouchableOpacity
+            key={intent.type}
+            style={styles.intentButton}
+            onPress={() =>
+              navigation.navigate('Search', {
+                screen: 'SearchMain',
+                params: { listingType: intent.type, intentKey: Date.now() },
+              })
+            }
+            accessibilityRole="button"
+            accessibilityLabel={intent.a11y}
+            testID={`home-intent-${intent.type}`}
+          >
+            <Ionicons name={intent.icon} size={18} color={colors.primary} />
+            <Text style={styles.intentText}>{intent.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
     </LinearGradient>
   );
 
@@ -110,7 +124,7 @@ const HomeScreen = ({ navigation }: any) => {
     );
   }
 
-  const renderSection = ({ key, title, subtitle, icon }: typeof SECTIONS[number]) => {
+  const renderSection = ({ key, title, subtitle, icon }: (typeof SECTIONS)[number]) => {
     const data = sectionData(key);
     return (
       <View key={key} style={styles.section}>
@@ -126,7 +140,9 @@ const HomeScreen = ({ navigation }: any) => {
           </View>
           {data.length > 0 && (
             <TouchableOpacity
-              onPress={() => navigation.navigate('ViewMore', { category: key, title, city: selectedCity?.name })}
+              onPress={() =>
+                navigation.navigate('ViewMore', { category: key, title, city: selectedCity?.name })
+              }
               style={styles.viewAllBtn}
             >
               <Text style={styles.viewMore}>View all</Text>
@@ -144,8 +160,8 @@ const HomeScreen = ({ navigation }: any) => {
                 property={item}
                 onPress={() => navigation.navigate('PropertyDetail', { id: item.id })}
                 style={styles.card}
-                isFavorited={isBuyer ? favoriteIds.has(item.id) : undefined}
-                onFavoriteToggle={isBuyer ? () => toggleFavorite(item.id) : undefined}
+                isFavorited={showHearts ? favoriteIds.has(item.id) : undefined}
+                onFavoriteToggle={showHearts ? () => toggleFavorite(item.id) : undefined}
               />
             )}
             showsHorizontalScrollIndicator={false}
@@ -171,13 +187,15 @@ const HomeScreen = ({ navigation }: any) => {
       refreshControl={
         <RefreshControl
           refreshing={isFetching && !isLoading}
-          onRefresh={() => refetch()}
+          onRefresh={() => {
+            void refetch();
+          }}
           tintColor={colors.primary}
           colors={[colors.primary]}
         />
       }
     >
-      <Hero />
+      {renderHero()}
 
       {allEmpty ? (
         <View style={styles.emptyState}>
@@ -186,7 +204,8 @@ const HomeScreen = ({ navigation }: any) => {
           </View>
           <Text style={styles.emptyTitle}>No properties yet</Text>
           <Text style={styles.emptyText}>
-            No listings in {selectedCity?.name || 'this area'} right now.{'\n'}Try another city or pull to refresh.
+            No listings in {selectedCity?.name || 'this area'} right now.{'\n'}Try another city or
+            pull to refresh.
           </Text>
           <TouchableOpacity
             style={styles.changeCityBtn}
@@ -230,6 +249,25 @@ const styles = StyleSheet.create({
     color: colors.white,
     lineHeight: 34,
     letterSpacing: -0.5,
+  },
+  intentRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  intentButton: {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 14,
+    backgroundColor: colors.white,
+  },
+  intentText: {
+    fontSize: typography.fontSize.md,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.primary,
   },
   section: { marginTop: spacing.lg },
   sectionHeader: {

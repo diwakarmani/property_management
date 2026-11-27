@@ -25,9 +25,20 @@ export interface UserAddressDTO {
   isDefault?: boolean;
 }
 
+/** Account deletion proof (ADR-0008 Am. 1): the password, or a code sent to the account email. */
+export type DeleteAccountRequest =
+  | { password: string }
+  | { otpIdentifier: string; otpCode: string };
+
 export const UserService = {
-  getMe: () =>
-    axiosClient.get<ApiResponse<any>>('/api/users/me'),
+  deleteMe: (body: DeleteAccountRequest) =>
+    axiosClient.delete<ApiResponse<void>>('/api/users/me', {
+      data: body,
+      skipErrorToast: true,
+      skipSuccessToast: true,
+    }),
+
+  getMe: () => axiosClient.get<ApiResponse<any>>('/api/users/me'),
 
   updateMe: (data: UpdateProfileRequest) =>
     axiosClient.put<ApiResponse<any>>('/api/users/me', data),
@@ -51,11 +62,17 @@ export const UserService = {
     axiosClient.post<ApiResponse<void>>('/api/users/me/phone/initiate-change', { newContact }),
 
   verifyPhoneChange: (newContact: string, otpCode: string) =>
-    axiosClient.post<ApiResponse<any>>('/api/users/me/phone/verify-change', { newContact, otpCode }),
+    axiosClient.post<ApiResponse<any>>('/api/users/me/phone/verify-change', {
+      newContact,
+      otpCode,
+    }),
 
   initiateEmailChange: (newContact: string) =>
     axiosClient.post<ApiResponse<void>>('/api/users/me/email/initiate-change', { newContact }),
 
   verifyEmailChange: (newContact: string, otpCode: string) =>
-    axiosClient.post<ApiResponse<any>>('/api/users/me/email/verify-change', { newContact, otpCode }),
+    axiosClient.post<ApiResponse<any>>('/api/users/me/email/verify-change', {
+      newContact,
+      otpCode,
+    }),
 };

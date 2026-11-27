@@ -166,7 +166,8 @@ export interface RealtorProfileDTO {
   languages?: string[];
   ratingAverage?: number | null;
   ratingCount?: number;
-  totalUserInteractions: number;
+  /** Signed-in profile only; the public profile does not carry it. */
+  totalUserInteractions?: number;
   activeListingsCount?: number;
   verificationStatus?: 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | string;
   createdAt?: string;

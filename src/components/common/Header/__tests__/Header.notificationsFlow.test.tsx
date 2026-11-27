@@ -26,7 +26,8 @@ describe('Header notification flow', () => {
   beforeEach(() => {
     mock = new MockAdapter(axiosClient);
     mock.onGet('/api/notifications/unread-count').reply(200, {
-      success: true, data: { count: 2 },
+      success: true,
+      data: { count: 2 },
     });
     mock.onGet('/api/notifications').reply(200, {
       success: true,
@@ -39,34 +40,40 @@ describe('Header notification flow', () => {
   it('clicking the bell calls unread-count and list, then Back returns to the prior screen', async () => {
     const store = configureStore({
       reducer: {
-        auth: () => ({ user: { roles: ['BUYER'] } }),
+        auth: () => ({ isAuthenticated: true, user: { roles: ['BUYER'] } }),
         location: () => ({ selectedCity: { name: 'Bengaluru' } }),
       },
     });
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } },
+      defaultOptions: {
+        queries: { retry: false, gcTime: Infinity },
+        mutations: { retry: false, gcTime: Infinity },
+      },
     });
 
     const screen = render(
       <Provider store={store}>
         <QueryClientProvider client={queryClient}>
           <NavigationContainer>
-            <Stack.Navigator screenOptions={{ headerShown: false, animationEnabled: false }}>
+            <Stack.Navigator screenOptions={{ headerShown: false, animation: 'none' }}>
               <Stack.Screen name="Home" component={Home} />
               <Stack.Screen name="Notifications" component={NotificationsScreen} />
             </Stack.Navigator>
           </NavigationContainer>
         </QueryClientProvider>
-      </Provider>
+      </Provider>,
     );
 
-    await waitFor(() => expect(mock.history.get.some((r) => r.url === '/api/notifications/unread-count')).toBe(true));
+    await waitFor(() =>
+      expect(mock.history.get.some((r) => r.url === '/api/notifications/unread-count')).toBe(true),
+    );
     fireEvent.press(screen.getByLabelText('Notifications'));
 
     await waitFor(() => expect(screen.getByText('Inquiry received')).toBeTruthy());
     expect(mock.history.get.some((r) => r.url === '/api/notifications')).toBe(true);
-    expect(mock.history.get.filter((r) => r.url === '/api/notifications/unread-count').length)
-      .toBeGreaterThanOrEqual(1);
+    expect(
+      mock.history.get.filter((r) => r.url === '/api/notifications/unread-count').length,
+    ).toBeGreaterThanOrEqual(1);
 
     fireEvent.press(screen.getByRole('button', { name: /back/i }));
     await waitFor(() => expect(screen.getByText('Home content')).toBeTruthy());

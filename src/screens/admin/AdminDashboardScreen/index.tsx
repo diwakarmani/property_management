@@ -16,21 +16,91 @@ import { AnalyticsService, type PlatformStatsDTO } from '@/api/services/analytic
 import { AdminService } from '@/api/services/admin.service';
 
 const STAT_CONFIG = [
-  { key: 'totalUsers',       icon: 'people',           label: 'Total Users',    color: colors.primary,  bg: colors.primarySurface },
-  { key: 'totalProperties',  icon: 'business',         label: 'Properties',     color: '#8B5CF6',       bg: '#F5F3FF' },
-  { key: 'activeListings',   icon: 'home',             label: 'Active',         color: colors.success,  bg: colors.successSurface },
-  { key: 'pendingApprovals', icon: 'time',             label: 'Pending',        color: colors.warning,  bg: colors.warningSurface },
-  { key: 'soldProperties',   icon: 'checkmark-circle', label: 'Sold',           color: '#2980B9',       bg: colors.infoSurface },
-  { key: 'newUsersThisMonth',icon: 'person-add',       label: 'New / Month',    color: '#E91E8C',       bg: '#FDE8F4' },
+  {
+    key: 'totalUsers',
+    icon: 'people',
+    label: 'Total Users',
+    color: colors.primary,
+    bg: colors.primarySurface,
+  },
+  {
+    key: 'totalProperties',
+    icon: 'business',
+    label: 'Properties',
+    color: '#8B5CF6',
+    bg: '#F5F3FF',
+  },
+  {
+    key: 'activeListings',
+    icon: 'home',
+    label: 'Active',
+    color: colors.success,
+    bg: colors.successSurface,
+  },
+  {
+    key: 'pendingApprovals',
+    icon: 'time',
+    label: 'Pending',
+    color: colors.warning,
+    bg: colors.warningSurface,
+  },
+  {
+    key: 'soldProperties',
+    icon: 'checkmark-circle',
+    label: 'Sold',
+    color: '#2980B9',
+    bg: colors.infoSurface,
+  },
+  {
+    key: 'newUsersThisMonth',
+    icon: 'person-add',
+    label: 'New / Month',
+    color: '#E91E8C',
+    bg: '#FDE8F4',
+  },
 ];
 
-const QUICK_ACTIONS: { icon: string; title: string; route: string; showPending: boolean; params?: object }[] = [
-  { icon: 'list-outline',       title: 'Approve Listings',   route: 'Listings',          showPending: true },
-  { icon: 'people-outline',     title: 'Manage Realtors',    route: 'Users',             showPending: false, params: { screen: 'ManageUsers', params: { roleFilter: 'REALTOR' } } },
-  { icon: 'person-add-outline', title: 'Manage Users',       route: 'Users',             showPending: false, params: { screen: 'ManageUsers', params: { roleFilter: null } } },
-  { icon: 'bar-chart-outline',  title: 'Platform Analytics', route: 'Analytics',         showPending: false },
-  { icon: 'layers-outline',     title: 'Property Config',    route: 'PropertyConfig',    showPending: false },
-  { icon: 'location-outline',   title: 'Location Bootstrap', route: 'LocationBootstrap', showPending: false },
+const QUICK_ACTIONS: {
+  icon: string;
+  title: string;
+  route: string;
+  showPending: boolean;
+  params?: object;
+}[] = [
+  { icon: 'list-outline', title: 'Approve Listings', route: 'Listings', showPending: true },
+  {
+    icon: 'briefcase-outline',
+    title: 'Agents & applications',
+    route: 'AdminAgents',
+    showPending: false,
+  },
+  {
+    icon: 'people-outline',
+    title: 'Agent accounts',
+    route: 'Users',
+    showPending: false,
+    params: { screen: 'ManageUsers', params: { roleFilter: 'REALTOR' } },
+  },
+  {
+    icon: 'person-add-outline',
+    title: 'Manage Users',
+    route: 'Users',
+    showPending: false,
+    params: { screen: 'ManageUsers', params: { roleFilter: null } },
+  },
+  {
+    icon: 'bar-chart-outline',
+    title: 'Platform Analytics',
+    route: 'Analytics',
+    showPending: false,
+  },
+  { icon: 'layers-outline', title: 'Property Config', route: 'PropertyConfig', showPending: false },
+  {
+    icon: 'location-outline',
+    title: 'Location Bootstrap',
+    route: 'LocationBootstrap',
+    showPending: false,
+  },
 ];
 
 const AdminDashboardScreen = ({ navigation }: any) => {
@@ -40,18 +110,29 @@ const AdminDashboardScreen = ({ navigation }: any) => {
 
   const loadStats = () => {
     AnalyticsService.getPlatformStats()
-      .then(res => setStats(res.data.data))
-      .catch(err => console.error('Failed to load analytics', err))
-      .finally(() => { setLoading(false); setRefreshing(false); });
+      .then((res) => setStats(res.data.data))
+      .catch((err) => console.error('Failed to load analytics', err))
+      .finally(() => {
+        setLoading(false);
+        setRefreshing(false);
+      });
   };
 
-  useEffect(() => { loadStats(); }, []);
+  useEffect(() => {
+    loadStats();
+  }, []);
 
   const handleRefreshCache = () => {
     setRefreshing(true);
     AdminService.refreshDiscoveryCache()
-      .then(() => { Alert.alert('Success', 'Discovery cache refreshed'); loadStats(); })
-      .catch(() => { Alert.alert('Error', 'Failed to refresh cache'); setRefreshing(false); });
+      .then(() => {
+        Alert.alert('Success', 'Discovery cache refreshed');
+        loadStats();
+      })
+      .catch(() => {
+        Alert.alert('Error', 'Failed to refresh cache');
+        setRefreshing(false);
+      });
   };
 
   if (loading) {
@@ -68,10 +149,13 @@ const AdminDashboardScreen = ({ navigation }: any) => {
       style={styles.container}
       showsVerticalScrollIndicator={false}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={handleRefreshCache} tintColor={colors.primary} />
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={handleRefreshCache}
+          tintColor={colors.primary}
+        />
       }
     >
-
       <LinearGradient
         colors={[colors.primaryDark, colors.primary, colors.gradientEnd]}
         start={{ x: 0, y: 0 }}
@@ -105,9 +189,10 @@ const AdminDashboardScreen = ({ navigation }: any) => {
         <View style={styles.statsGrid}>
           {STAT_CONFIG.map(({ key, icon, label, color, bg }) => {
             const val = stats?.[key as keyof typeof stats];
-            const display = typeof val === 'number' && val >= 1000
-              ? `${(val / 1000).toFixed(1)}K`
-              : String(val ?? 0);
+            const display =
+              typeof val === 'number' && val >= 1000
+                ? `${(val / 1000).toFixed(1)}K`
+                : String(val ?? 0);
             return (
               <View key={key} style={styles.statCard}>
                 <View style={[styles.statIconWrap, { backgroundColor: bg }]}>
@@ -174,8 +259,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heroLabel: { fontSize: typography.fontSize.xs, color: 'rgba(255,255,255,0.8)', fontWeight: typography.fontWeight.semibold, letterSpacing: 0.5, textTransform: 'uppercase' },
-  heroTitle: { fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.bold, color: colors.white, marginTop: 2 },
+  heroLabel: {
+    fontSize: typography.fontSize.xs,
+    color: 'rgba(255,255,255,0.8)',
+    fontWeight: typography.fontWeight.semibold,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  heroTitle: {
+    fontSize: typography.fontSize.lg,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.white,
+    marginTop: 2,
+  },
   refreshBtn: {
     width: 40,
     height: 40,
@@ -271,7 +367,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
   },
-  pendingBadgeText: { color: colors.white, fontSize: typography.fontSize.xs, fontWeight: typography.fontWeight.bold },
+  pendingBadgeText: {
+    color: colors.white,
+    fontSize: typography.fontSize.xs,
+    fontWeight: typography.fontWeight.bold,
+  },
 });
 
 export default AdminDashboardScreen;

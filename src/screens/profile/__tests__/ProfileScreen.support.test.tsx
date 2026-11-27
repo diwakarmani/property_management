@@ -5,13 +5,27 @@ import { useDispatch, useSelector } from 'react-redux';
 import ProfileScreen from '../ProfileScreen';
 
 jest.mock('react-redux', () => ({ useDispatch: jest.fn(), useSelector: jest.fn() }));
+// The screen refreshes the profile on focus; outside a navigator, focus is the first render.
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
+}));
 
 describe('ProfileScreen support email', () => {
   const mockUser = () => {
     (useDispatch as unknown as jest.Mock).mockReturnValue(jest.fn());
-    (useSelector as unknown as jest.Mock).mockImplementation((selector: any) => selector({
-      auth: { user: { firstName: 'Demo', lastName: 'Buyer', email: 'buyer@example.com', roles: ['BUYER'] } },
-    }));
+    (useSelector as unknown as jest.Mock).mockImplementation((selector: any) =>
+      selector({
+        auth: {
+          user: {
+            firstName: 'Demo',
+            lastName: 'Buyer',
+            email: 'buyer@example.com',
+            roles: ['BUYER'],
+          },
+        },
+      }),
+    );
   };
 
   it('opens the support address and shows the address when no mail app is available', async () => {
@@ -25,23 +39,21 @@ describe('ProfileScreen support email', () => {
     actions.find((action) => action.text === 'Email Us').onPress();
 
     expect(Linking.openURL).toHaveBeenCalledWith(
-      'mailto:support@propertyapp.com?subject=Help%20%26%20Support'
+      'mailto:support@propertyapp.com?subject=Help%20%26%20Support',
     );
-    await waitFor(() => expect(alert).toHaveBeenCalledWith(
-      'Email Us',
-      'Send an email to:\nsupport@propertyapp.com'
-    ));
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith('Email Us', 'Send an email to:\nsupport@propertyapp.com'),
+    );
   });
 
-  it('opens notifications on the root stack instead of the profile stack', () => {
+  // Notifications is registered on the root stack only (AppNavigator); React Navigation hands a
+  // navigate it cannot handle up to the parent, so the screen just navigates by name.
+  it('opens notifications by route name', () => {
     mockUser();
-    const root = { navigate: jest.fn(), getParent: jest.fn(() => undefined) };
-    const tabs = { getParent: jest.fn(() => root) };
-    const profile = { navigate: jest.fn(), getParent: jest.fn(() => tabs) };
-    const screen = render(<ProfileScreen navigation={profile} />);
+    const navigation = { navigate: jest.fn() };
+    const screen = render(<ProfileScreen navigation={navigation} />);
 
     fireEvent.press(screen.getByText('Notifications'));
-    expect(root.navigate).toHaveBeenCalledWith('Notifications');
-    expect(profile.navigate).not.toHaveBeenCalled();
+    expect(navigation.navigate).toHaveBeenCalledWith('Notifications');
   });
 });

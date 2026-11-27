@@ -5,6 +5,8 @@ import {
   isEnrolled,
   getSupportedTypes,
   formatBiometricLabel,
+  biometricToggleLabel,
+  biometricHint,
   authenticate,
   getFriendlyBiometricError,
   BIOMETRIC_LABEL,
@@ -108,12 +110,23 @@ describe('biometricService', () => {
       expect(formatBiometricLabel(['touchId'])).toBe('Touch ID');
     });
 
-    it('joins multiple types instead of hiding one', () => {
-      expect(formatBiometricLabel(['faceUnlock', 'fingerprint'])).toBe('Face Unlock or Fingerprint');
+    // Tester bug 5 (ADR-0018): Android offers apps only some sensors, so two sensors promise neither.
+    it('does not promise a sensor when the phone has several', () => {
+      expect(formatBiometricLabel(['faceUnlock', 'fingerprint'])).toBe('Biometric Unlock');
+      expect(biometricHint(['faceUnlock', 'fingerprint'])).toMatch(/lock screen only/);
+      expect(biometricHint(['fingerprint'])).toBeNull();
+      expect(biometricHint(['faceId'])).toBeNull();
+    });
+
+    it('never says "Unlock Unlock" on the Profile switch', () => {
+      expect(biometricToggleLabel(['faceUnlock'])).toBe('Face Unlock');
+      expect(biometricToggleLabel(['fingerprint', 'faceUnlock'])).toBe('Biometric Unlock');
+      expect(biometricToggleLabel(['faceId'])).toBe('Face ID Unlock');
+      expect(biometricToggleLabel(['fingerprint'])).toBe('Fingerprint Unlock');
     });
 
     it('falls back to the generic label when nothing is supported', () => {
-      expect(formatBiometricLabel([])).toBe('Biometric unlock');
+      expect(formatBiometricLabel([])).toBe('Biometric Unlock');
     });
   });
 
@@ -144,6 +157,10 @@ describe('biometricService', () => {
   });
 
   describe('getFriendlyBiometricError', () => {
+    it('does not blame a face when any scan fails', () => {
+      expect(getFriendlyBiometricError('authentication_failed')).not.toMatch(/face/i);
+    });
+
     it('never surfaces a raw error code to the user', () => {
       const friendly = getFriendlyBiometricError('lockout');
       expect(friendly).not.toBe('lockout');
@@ -163,7 +180,7 @@ describe('biometricService', () => {
 
     it('falls back to a generic message for unrecognized codes', () => {
       expect(getFriendlyBiometricError('some_new_ios_error_code')).toBe(
-        'Biometric unlock failed. Please try again.'
+        'Biometric unlock failed. Please try again.',
       );
     });
   });

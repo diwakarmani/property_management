@@ -13,23 +13,38 @@ const mockUseDispatch = useDispatch as jest.MockedFunction<typeof useDispatch>;
 const mockUseSelector = useSelector as jest.MockedFunction<typeof useSelector>;
 
 describe('LoginScreen identifier validation', () => {
-  it('rejects malformed identifiers before requesting an OTP', async () => {
+  const setup = () => {
     const dispatch = jest.fn();
     mockUseDispatch.mockReturnValue(dispatch);
     mockUseSelector.mockImplementation((selector: any) =>
       selector({ auth: { loading: false, error: null } }),
     );
-
     const screen = render(<LoginScreen navigation={{ navigate: jest.fn() } as any} />);
+    return { dispatch, screen };
+  };
 
-    fireEvent.changeText(
-      screen.getByPlaceholderText('Enter your email or phone'),
-      'not-an-email-or-phone',
-    );
+  it('rejects a phone number with too few digits before requesting an OTP', async () => {
+    const { dispatch, screen } = setup();
+
+    fireEvent.changeText(screen.getByPlaceholderText('Enter local number'), '12');
     fireEvent.press(screen.getByText('Continue with OTP'));
 
     await waitFor(() => {
-      expect(screen.getByText('Enter valid email or phone')).toBeTruthy();
+      expect(screen.getByText('Enter a valid phone number (7–15 digits)')).toBeTruthy();
+    });
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('rejects a malformed email on the email tab before requesting an OTP', async () => {
+    const { dispatch, screen } = setup();
+
+    fireEvent.press(screen.getByText('Email'));
+    dispatch.mockClear(); // switching tabs clears stale errors
+    fireEvent.changeText(screen.getByPlaceholderText('Enter your email address'), 'not-an-email');
+    fireEvent.press(screen.getByText('Continue with OTP'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Enter a valid email address')).toBeTruthy();
     });
     expect(dispatch).not.toHaveBeenCalled();
   });
@@ -45,10 +60,10 @@ describe('LoginScreen mode switch clears stale error (Bug 14)', () => {
 
     const screen = render(<LoginScreen navigation={{ navigate: jest.fn() } as any} />);
 
-    fireEvent.press(screen.getByText('Login with password'));
+    fireEvent.press(screen.getByText('Login with password instead'));
 
     const clearErrorCall = dispatch.mock.calls.find(
-      ([action]: any[]) => action?.type === 'auth/clearError'
+      ([action]: any[]) => action?.type === 'auth/clearError',
     );
     expect(clearErrorCall).toBeDefined();
   });
@@ -62,12 +77,12 @@ describe('LoginScreen mode switch clears stale error (Bug 14)', () => {
 
     const screen = render(<LoginScreen navigation={{ navigate: jest.fn() } as any} />);
 
-    fireEvent.press(screen.getByText('Login with password'));
+    fireEvent.press(screen.getByText('Login with password instead'));
     dispatch.mockClear();
 
     fireEvent.press(screen.getByText('Use OTP instead'));
     const clearErrorCall = dispatch.mock.calls.find(
-      ([action]: any[]) => action?.type === 'auth/clearError'
+      ([action]: any[]) => action?.type === 'auth/clearError',
     );
     expect(clearErrorCall).toBeDefined();
   });

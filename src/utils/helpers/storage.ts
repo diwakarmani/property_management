@@ -55,28 +55,45 @@ export const clear = async () => {
   await AsyncStorage.clear();
 };
 
-// Biometric unlock preference/flags — non-sensitive booleans, so AsyncStorage
-// (not SecureStore) is correct here. The actual session secrets stay solely in
-// the token keys above; biometrics never introduces a second credential store.
-const BIOMETRIC_ENABLED_KEY = 'biometric_enabled';
-const BIOMETRIC_PROMPT_SHOWN_KEY = 'biometric_prompt_shown';
+// The answer to "lock the app with biometrics?" is kept per account on this device and outlives
+// sign-out (ADR-0018), so nobody is asked twice. A plain flag, so AsyncStorage (not SecureStore) is
+// correct; the session secrets stay in the token keys above.
+export type BiometricPreference = 'on' | 'off';
 
-export const getBiometricEnabled = async (): Promise<boolean> => {
-  return (await AsyncStorage.getItem(BIOMETRIC_ENABLED_KEY)) === 'true';
+const biometricKey = (userId: number) => `biometric_pref:${userId}`;
+// Up to S21 one pair of flags covered whoever was signed in, and sign-out deleted them.
+const LEGACY_ENABLED_KEY = 'biometric_enabled';
+const LEGACY_PROMPT_SHOWN_KEY = 'biometric_prompt_shown';
+
+/** Null means this account was never asked. */
+export const getBiometricPreference = async (
+  userId: number,
+): Promise<BiometricPreference | null> => {
+  const value = await AsyncStorage.getItem(biometricKey(userId));
+  return value === 'on' || value === 'off' ? value : null;
 };
 
-export const setBiometricEnabled = async (enabled: boolean): Promise<void> => {
-  await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, enabled ? 'true' : 'false');
+export const setBiometricPreference = async (
+  userId: number,
+  value: BiometricPreference,
+): Promise<void> => {
+  await AsyncStorage.setItem(biometricKey(userId), value);
 };
 
-export const getBiometricPromptShown = async (): Promise<boolean> => {
-  return (await AsyncStorage.getItem(BIOMETRIC_PROMPT_SHOWN_KEY)) === 'true';
+export const removeBiometricPreference = async (userId: number): Promise<void> => {
+  await AsyncStorage.removeItem(biometricKey(userId));
 };
 
-export const setBiometricPromptShown = async (shown: boolean): Promise<void> => {
-  await AsyncStorage.setItem(BIOMETRIC_PROMPT_SHOWN_KEY, shown ? 'true' : 'false');
-};
-
-export const clearBiometricPreference = async (): Promise<void> => {
-  await AsyncStorage.multiRemove([BIOMETRIC_ENABLED_KEY, BIOMETRIC_PROMPT_SHOWN_KEY]);
+/** Hands the old flags to the account whose stored session is being restored, then removes them. */
+export const migrateLegacyBiometricPreference = async (userId: number): Promise<void> => {
+  const [enabled, shown] = await Promise.all([
+    AsyncStorage.getItem(LEGACY_ENABLED_KEY),
+    AsyncStorage.getItem(LEGACY_PROMPT_SHOWN_KEY),
+  ]);
+  if (enabled === null && shown === null) return;
+  if ((await getBiometricPreference(userId)) === null) {
+    if (enabled === 'true') await setBiometricPreference(userId, 'on');
+    else if (shown === 'true') await setBiometricPreference(userId, 'off');
+  }
+  await AsyncStorage.multiRemove([LEGACY_ENABLED_KEY, LEGACY_PROMPT_SHOWN_KEY]);
 };

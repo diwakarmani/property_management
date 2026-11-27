@@ -4,7 +4,11 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import PropertyDetailScreen from '../index';
 import { usePropertyQuery, useRevealContactMutation } from '@/api/hooks/useProperties';
-import { useFavoriteCheckQuery, useAddFavoriteMutation, useRemoveFavoriteMutation } from '@/api/hooks/useFavorites';
+import {
+  useFavoriteCheckQuery,
+  useAddFavoriteMutation,
+  useRemoveFavoriteMutation,
+} from '@/api/hooks/useFavorites';
 import { useRealtorProfileQuery } from '@/api/hooks/useStats';
 
 jest.mock('@react-navigation/native', () => ({
@@ -12,7 +16,7 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
   useFocusEffect: jest.fn(),
 }));
-jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
+jest.mock('react-redux', () => ({ useSelector: jest.fn(), useDispatch: () => jest.fn() }));
 jest.mock('@/api/hooks/useProperties', () => ({
   usePropertyQuery: jest.fn(),
   useRevealContactMutation: jest.fn(),
@@ -61,9 +65,11 @@ const BASE_PROPERTY = {
 };
 
 const setupMocks = (roles: string[], activeRole: string | null = null) => {
-  (useSelector as unknown as jest.Mock).mockImplementation((selector: any) => selector({
-    auth: { user: { roles }, activeRole },
-  }));
+  (useSelector as unknown as jest.Mock).mockImplementation((selector: any) =>
+    selector({
+      auth: { isAuthenticated: true, user: { roles }, activeRole },
+    }),
+  );
   (useRoute as jest.Mock).mockReturnValue({ params: { id: 5 } });
   (useNavigation as jest.Mock).mockReturnValue({ navigate: jest.fn(), goBack: jest.fn() });
   (useFavoriteCheckQuery as jest.Mock).mockReturnValue({ data: false, isLoading: false });
@@ -83,8 +89,8 @@ const setupMocks = (roles: string[], activeRole: string | null = null) => {
 describe('PropertyDetailScreen — buyer-role gating for dual-role accounts (Bug 11)', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('shows the favorite/contact controls for a BUYER+SELLER account even while activeRole is "seller"', () => {
-    setupMocks(['BUYER', 'SELLER'], 'seller');
+  it('shows the favorite/contact controls for an old BUYER+SELLER account (SELLER retired)', () => {
+    setupMocks(['BUYER', 'SELLER'], 'buyer');
     const screen = render(<PropertyDetailScreen />);
 
     expect(screen.getByLabelText('Add to favorites')).toBeTruthy();
@@ -99,7 +105,7 @@ describe('PropertyDetailScreen — buyer-role gating for dual-role accounts (Bug
   });
 
   it('still hides the favorite/contact controls for an account with no BUYER role at all', () => {
-    setupMocks(['SELLER'], 'seller');
+    setupMocks(['SELLER'], null);
     const screen = render(<PropertyDetailScreen />);
 
     expect(screen.queryByLabelText('Add to favorites')).toBeNull();
@@ -111,16 +117,28 @@ describe('PropertyDetailScreen — self-inquiry guard (net-new)', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('hides the contact footer when the current user owns the listing', () => {
-    (useSelector as unknown as jest.Mock).mockImplementation((selector: any) => selector({
-      auth: { user: { id: 10, roles: ['BUYER', 'SELLER'] }, activeRole: 'seller' },
-    }));
+    (useSelector as unknown as jest.Mock).mockImplementation((selector: any) =>
+      selector({
+        auth: {
+          isAuthenticated: true,
+          user: { id: 10, roles: ['BUYER', 'REALTOR'] },
+          activeRole: 'realtor',
+        },
+      }),
+    );
     (useRoute as jest.Mock).mockReturnValue({ params: { id: 5 } });
     (useNavigation as jest.Mock).mockReturnValue({ navigate: jest.fn(), goBack: jest.fn() });
     (useFavoriteCheckQuery as jest.Mock).mockReturnValue({ data: false, isLoading: false });
     (useAddFavoriteMutation as jest.Mock).mockReturnValue({ mutate: jest.fn(), isPending: false });
-    (useRemoveFavoriteMutation as jest.Mock).mockReturnValue({ mutate: jest.fn(), isPending: false });
+    (useRemoveFavoriteMutation as jest.Mock).mockReturnValue({
+      mutate: jest.fn(),
+      isPending: false,
+    });
     (useRealtorProfileQuery as jest.Mock).mockReturnValue({ data: undefined });
-    (useRevealContactMutation as jest.Mock).mockReturnValue({ mutate: jest.fn(), isPending: false });
+    (useRevealContactMutation as jest.Mock).mockReturnValue({
+      mutate: jest.fn(),
+      isPending: false,
+    });
     (usePropertyQuery as jest.Mock).mockReturnValue({
       data: { ...BASE_PROPERTY, ownerId: 10 },
       isLoading: false,

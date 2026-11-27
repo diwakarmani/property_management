@@ -5,7 +5,11 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import PropertyDetailScreen from '../index';
 import { usePropertyQuery, useRevealContactMutation } from '@/api/hooks/useProperties';
-import { useFavoriteCheckQuery, useAddFavoriteMutation, useRemoveFavoriteMutation } from '@/api/hooks/useFavorites';
+import {
+  useFavoriteCheckQuery,
+  useAddFavoriteMutation,
+  useRemoveFavoriteMutation,
+} from '@/api/hooks/useFavorites';
 import { useRealtorProfileQuery } from '@/api/hooks/useStats';
 
 jest.mock('@react-navigation/native', () => ({
@@ -13,7 +17,7 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
   useFocusEffect: jest.fn(),
 }));
-jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
+jest.mock('react-redux', () => ({ useSelector: jest.fn(), useDispatch: () => jest.fn() }));
 jest.mock('@/api/hooks/useProperties', () => ({
   usePropertyQuery: jest.fn(),
   useRevealContactMutation: jest.fn(),
@@ -64,9 +68,11 @@ const BASE_PROPERTY = {
 };
 
 const setupMocks = (propertyOverrides: object = {}) => {
-  (useSelector as unknown as jest.Mock).mockImplementation((selector: any) => selector({
-    auth: { user: { roles: ['BUYER'] } },
-  }));
+  (useSelector as unknown as jest.Mock).mockImplementation((selector: any) =>
+    selector({
+      auth: { isAuthenticated: true, user: { roles: ['BUYER'] } },
+    }),
+  );
   (useRoute as jest.Mock).mockReturnValue({ params: { id: 5 } });
   (useNavigation as jest.Mock).mockReturnValue({ navigate: jest.fn(), goBack: jest.fn() });
   (useFavoriteCheckQuery as jest.Mock).mockReturnValue({ data: false, isLoading: false });
@@ -181,44 +187,44 @@ describe('PropertyDetailScreen — Property Overview section', () => {
 describe('PropertyDetailScreen — Property Profile section', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('renders Freehold ownership label', () => {
+  it('renders FREEHOLD as Fee simple (US wording, ADR-0014 Am. 3)', () => {
     setupMocks({ ownershipType: 'FREEHOLD' });
     const screen = render(<PropertyDetailScreen />);
     expect(screen.getByText('Ownership')).toBeTruthy();
-    expect(screen.getByText('Freehold')).toBeTruthy();
+    expect(screen.getByText('Fee simple')).toBeTruthy();
   });
 
-  it('renders Co-operative Society ownership label', () => {
+  it('renders CO_OPERATIVE_SOCIETY as Co-op', () => {
     setupMocks({ ownershipType: 'CO_OPERATIVE_SOCIETY' });
     const screen = render(<PropertyDetailScreen />);
-    expect(screen.getByText('Co-operative Society')).toBeTruthy();
+    expect(screen.getByText('Co-op')).toBeTruthy();
   });
 
-  it('renders Ready to Move possession label', () => {
+  it('renders READY_TO_MOVE as Move-in ready under Availability', () => {
     setupMocks({ possessionStatus: 'READY_TO_MOVE' });
     const screen = render(<PropertyDetailScreen />);
-    expect(screen.getByText('Possession')).toBeTruthy();
-    expect(screen.getByText('Ready to Move')).toBeTruthy();
+    expect(screen.getByText('Availability')).toBeTruthy();
+    expect(screen.getByText('Move-in ready')).toBeTruthy();
   });
 
-  it('renders Under Construction possession label', () => {
+  it('renders UNDER_CONSTRUCTION as New construction', () => {
     setupMocks({ possessionStatus: 'UNDER_CONSTRUCTION' });
     const screen = render(<PropertyDetailScreen />);
-    expect(screen.getByText('Under Construction')).toBeTruthy();
+    expect(screen.getByText('New construction')).toBeTruthy();
   });
 
-  it('renders Modular kitchen label', () => {
+  it('renders retired MODULAR_KITCHEN as Fitted', () => {
     setupMocks({ kitchenType: 'MODULAR_KITCHEN' });
     const screen = render(<PropertyDetailScreen />);
     expect(screen.getByText('Kitchen')).toBeTruthy();
-    expect(screen.getByText('Modular')).toBeTruthy();
+    expect(screen.getByText('Fitted')).toBeTruthy();
   });
 
-  it('renders Corporation water supply label', () => {
+  it('renders CORPORATION_WATER as City water under Water', () => {
     setupMocks({ waterSupply: 'CORPORATION_WATER' });
     const screen = render(<PropertyDetailScreen />);
-    expect(screen.getByText('Water Supply')).toBeTruthy();
-    expect(screen.getByText('Corporation')).toBeTruthy();
+    expect(screen.getByText('Water')).toBeTruthy();
+    expect(screen.getByText('City water')).toBeTruthy();
   });
 
   it('shows Property Profile section with Not specified placeholders when no profile fields', () => {
@@ -235,9 +241,9 @@ describe('PropertyDetailScreen — Property Profile section', () => {
 
     expect(screen.getByText('Property Profile')).toBeTruthy();
     expect(screen.getByText('Ownership')).toBeTruthy();
-    expect(screen.getByText('Possession')).toBeTruthy();
+    expect(screen.getByText('Availability')).toBeTruthy();
     expect(screen.getByText('Kitchen')).toBeTruthy();
-    expect(screen.getByText('Water Supply')).toBeTruthy();
+    expect(screen.getByText('Water')).toBeTruthy();
 
     const notSpecified = screen.getAllByText('Not specified');
     expect(notSpecified.length).toBeGreaterThanOrEqual(4);

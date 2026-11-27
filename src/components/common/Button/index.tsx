@@ -1,5 +1,5 @@
 import React from 'react';
-import { TouchableOpacity, Text, ActivityIndicator, StyleSheet, ViewStyle, View } from 'react-native';
+import { TouchableOpacity, Text, ActivityIndicator, StyleSheet, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, typography, spacing } from '@/theme';
 
@@ -31,7 +31,11 @@ const Button: React.FC<ButtonProps> = ({
     lg: { height: 58, borderRadius: 16, paddingHorizontal: spacing.xl },
   }[size];
 
-  const fontSizeMap = { sm: typography.fontSize.sm, md: typography.fontSize.md, lg: typography.fontSize.lg };
+  const fontSizeMap = {
+    sm: typography.fontSize.sm,
+    md: typography.fontSize.md,
+    lg: typography.fontSize.lg,
+  };
 
   if (isPrimary && !isDisabled) {
     return (
@@ -45,7 +49,10 @@ const Button: React.FC<ButtonProps> = ({
           colors={[colors.primary, colors.primaryDark]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
-          style={[styles.button, { height: sizeStyle.height, paddingHorizontal: sizeStyle.paddingHorizontal }]}
+          style={[
+            styles.button,
+            { height: sizeStyle.height, paddingHorizontal: sizeStyle.paddingHorizontal },
+          ]}
         >
           {loading ? (
             <ActivityIndicator color={colors.white} />
@@ -63,7 +70,11 @@ const Button: React.FC<ButtonProps> = ({
       disabled={isDisabled}
       style={[
         styles.button,
-        { height: sizeStyle.height, borderRadius: sizeStyle.borderRadius, paddingHorizontal: sizeStyle.paddingHorizontal },
+        {
+          height: sizeStyle.height,
+          borderRadius: sizeStyle.borderRadius,
+          paddingHorizontal: sizeStyle.paddingHorizontal,
+        },
         variant === 'secondary' && styles.secondary,
         variant === 'outline' && styles.outline,
         variant === 'ghost' && styles.ghost,
@@ -75,19 +86,25 @@ const Button: React.FC<ButtonProps> = ({
       activeOpacity={0.75}
     >
       {loading ? (
-        <ActivityIndicator color={
-          variant === 'outline' ? colors.primary :
-          variant === 'ghost' ? colors.primary :
-          colors.white
-        } />
+        <ActivityIndicator
+          color={
+            variant === 'outline'
+              ? colors.primary
+              : variant === 'ghost'
+                ? colors.primary
+                : colors.white
+          }
+        />
       ) : (
-        <Text style={[
-          styles.text,
-          { fontSize: fontSizeMap[size] },
-          variant === 'outline' && styles.outlineText,
-          variant === 'ghost' && styles.ghostText,
-          variant === 'danger' && styles.dangerText,
-        ]}>
+        <Text
+          style={[
+            styles.text,
+            { fontSize: fontSizeMap[size] },
+            variant === 'outline' && styles.outlineText,
+            variant === 'ghost' && styles.ghostText,
+            variant === 'danger' && styles.dangerText,
+          ]}
+        >
           {children}
         </Text>
       )}

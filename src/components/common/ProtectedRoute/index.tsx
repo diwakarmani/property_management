@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSelector, useDispatch } from 'react-redux';
@@ -21,7 +22,6 @@ const AccessDeniedScreen = () => {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
-
         <LinearGradient
           colors={[colors.primary, colors.primaryDark]}
           start={{ x: 0, y: 0 }}
@@ -33,9 +33,10 @@ const AccessDeniedScreen = () => {
 
         <Text style={styles.title}>Access Restricted</Text>
         <Text style={styles.message}>
-          Your account doesn't have permission to view this section. Sign out and log back in to refresh your session.
+          Your account doesn't have permission to view this section. Sign out and log back in to
+          refresh your session.
         </Text>
-<TouchableOpacity
+        <TouchableOpacity
           style={styles.button}
           activeOpacity={0.8}
           onPress={() => dispatch(logout())}
@@ -64,9 +65,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   const { user } = useSelector((state: RootState) => state.auth);
   const userRoles = user?.roles || [];
 
-  const permissionOk = requiredPermission
-    ? hasPermission(userRoles, requiredPermission)
-    : true;
+  const permissionOk = requiredPermission ? hasPermission(userRoles, requiredPermission) : true;
   const rolesOk = requiredRoles ? hasAnyRole(userRoles, requiredRoles) : true;
 
   if (!(permissionOk && rolesOk)) {

@@ -2,7 +2,6 @@ import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import { LocationService } from '@/api/services/location.service';
 import type { City, Locality } from '@/api/types/location.type';
 import { set, get } from '@/utils/helpers/storage';
-import { logout } from '@/store/slices/authSlice';
 
 export type LocationMode = 'city' | 'nearMe';
 
@@ -48,11 +47,9 @@ export const fetchCities = createAsyncThunk(
       const response = await LocationService.getCities();
       return response.data.data;
     } catch (error: any) {
-      return rejectWithValue(
-        error.response?.data?.message || 'Failed to fetch cities'
-      );
+      return rejectWithValue(error.response?.data?.message || 'Failed to fetch cities');
     }
-  }
+  },
 );
 
 export const fetchLocalities = createAsyncThunk(
@@ -62,20 +59,15 @@ export const fetchLocalities = createAsyncThunk(
       const response = await LocationService.getLocalities(cityId);
       return response.data.data ?? [];
     } catch (error: any) {
-      return rejectWithValue(
-        error.response?.data?.message || 'Failed to load areas'
-      );
+      return rejectWithValue(error.response?.data?.message || 'Failed to load areas');
     }
-  }
+  },
 );
 
-export const loadSavedLocation = createAsyncThunk(
-  'location/loadSavedLocation',
-  async () => {
-    const saved = await get('selectedLocation');
-    return saved;
-  }
-);
+export const loadSavedLocation = createAsyncThunk('location/loadSavedLocation', async () => {
+  const saved = await get('selectedLocation');
+  return saved;
+});
 
 const locationSlice = createSlice({
   name: 'location',
@@ -98,7 +90,7 @@ const locationSlice = createSlice({
       const exists = state.selectedLocalities.some((l) => l.id === action.payload.id);
       if (exists) {
         state.selectedLocalities = state.selectedLocalities.filter(
-          (l) => l.id !== action.payload.id
+          (l) => l.id !== action.payload.id,
         );
       } else if (state.selectedLocalities.length < MAX_LOCALITIES) {
         state.selectedLocalities.push(action.payload);
@@ -119,7 +111,6 @@ const locationSlice = createSlice({
     },
 
     confirmLocation: (state) => {
-
       if (state.mode === 'city' && !state.selectedCity) return;
       if (state.mode === 'nearMe' && state.coordinates.latitude == null) return;
 
@@ -172,22 +163,25 @@ const locationSlice = createSlice({
           state.mode = saved.mode ?? 'city';
           state.selectedCity = saved.city ?? null;
 
-          state.selectedLocalities =
-            saved.localities ?? (saved.locality ? [saved.locality] : []);
+          state.selectedLocalities = saved.localities ?? (saved.locality ? [saved.locality] : []);
           state.coordinates = saved.coordinates ?? {
             latitude: null,
             longitude: null,
           };
         }
-      })
-
-      // Bug 14: reset in-memory location state on logout too, so a fresh login within the
-      // same app session doesn't inherit the previous account's confirmed location.
-      .addCase(logout.fulfilled, () => initialState);
+      });
+    // No logout case: signing out keeps the city, the person carries on as a guest there
+    // (ADR-0010 Am. 3).
   },
 });
 
-export const { selectCity, toggleLocality, setNearMe, setCoordinates, confirmLocation, clearError } =
-  locationSlice.actions;
+export const {
+  selectCity,
+  toggleLocality,
+  setNearMe,
+  setCoordinates,
+  confirmLocation,
+  clearError,
+} = locationSlice.actions;
 
 export default locationSlice.reducer;

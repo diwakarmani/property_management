@@ -32,41 +32,18 @@ import { useRealtorProfileQuery } from '@/api/hooks/useStats';
 import AsyncBoundary from '@/components/common/AsyncBoundary';
 import type { RootState } from '@/store';
 import { hasBuyerRole, canContactPropertyOwner } from '@/utils/rbac/permissions';
+import { useRequireAuth } from '@/hooks/useRequireAuth';
+import { AVAILABILITY, KITCHEN, OWNERSHIP, WATER } from '@/utils/constants/listingOptions';
 import type { ContactRevealResponse } from '@/api/types/property.types';
+import type { ScrollViewInstance } from 'react-native';
+import { useSheetBottomPadding } from '@/hooks/useSheetBottomPadding';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-const POSSESSION_LABELS: Record<string, string> = {
-  READY_TO_MOVE: 'Ready to Move',
-  WITHIN_15_DAYS: 'Within 15 Days',
-  WITHIN_1_MONTH: 'Within 1 Month',
-  WITHIN_3_MONTHS: 'Within 3 Months',
-  WITHIN_6_MONTHS: 'Within 6 Months',
-  WITHIN_1_YEAR: 'Within 1 Year',
-  UNDER_CONSTRUCTION: 'Under Construction',
-};
-
-const OWNERSHIP_LABELS: Record<string, string> = {
-  FREEHOLD: 'Freehold',
-  LEASEHOLD: 'Leasehold',
-  CO_OPERATIVE_SOCIETY: 'Co-operative Society',
-  POWER_OF_ATTORNEY: 'Power of Attorney',
-};
-
-const KITCHEN_LABELS: Record<string, string> = {
-  MODULAR_KITCHEN: 'Modular',
-  OPEN_KITCHEN: 'Open Kitchen',
-  CLOSED_KITCHEN: 'Closed Kitchen',
-  NO_KITCHEN: 'No Kitchen',
-};
-
-const WATER_LABELS: Record<string, string> = {
-  CORPORATION_WATER: 'Corporation',
-  BOREWELL: 'Borewell',
-  BOTH: 'Both',
-  '24_7_SUPPLY': '24/7 Supply',
-  TANKER: 'Tanker',
-};
+const POSSESSION_LABELS = AVAILABILITY.labels;
+const OWNERSHIP_LABELS = OWNERSHIP.labels;
+const KITCHEN_LABELS = KITCHEN.labels;
+const WATER_LABELS = WATER.labels;
 
 const AMENITY_ICONS: Record<string, { icon: string; color: string }> = {
   SAFETY: { icon: 'shield-checkmark-outline', color: '#E74C3C' },
@@ -79,12 +56,12 @@ const AMENITY_ICONS: Record<string, { icon: string; color: string }> = {
 };
 
 const AMENITY_ICON_BY_NAME: Record<string, string> = {
-  'Lift': 'arrow-up-circle-outline',
+  Lift: 'arrow-up-circle-outline',
   'Swimming Pool': 'water-outline',
-  'Gymnasium': 'barbell-outline',
+  Gymnasium: 'barbell-outline',
   "Children's Play Area": 'happy-outline',
-  'Park': 'leaf-outline',
-  'Garden': 'flower-outline',
+  Park: 'leaf-outline',
+  Garden: 'flower-outline',
   '24/7 Security': 'shield-outline',
   'CCTV Surveillance': 'videocam-outline',
   'Fire Safety': 'flame-outline',
@@ -94,7 +71,7 @@ const AMENITY_ICON_BY_NAME: Record<string, string> = {
   'Covered Parking': 'car-outline',
   'Maintenance Staff': 'construct-outline',
   'Jogging Track': 'walk-outline',
-  'Clubhouse': 'business-outline',
+  Clubhouse: 'business-outline',
 };
 
 const SpecChip = ({
@@ -178,18 +155,13 @@ const ContactRevealModal = ({
   onClose,
   onDial,
 }: ContactRevealModalProps) => {
+  const sheetPad = useSheetBottomPadding(36);
   const isRevealed = !!revealedData;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={modalStyles.backdrop}>
-        <View style={modalStyles.sheet}>
-
+        <View style={[modalStyles.sheet, sheetPad]}>
           <View style={modalStyles.header}>
             <View style={modalStyles.iconCircle}>
               <Ionicons name="call" size={24} color={colors.primary} />
@@ -200,11 +172,10 @@ const ContactRevealModal = ({
           </View>
 
           {!isRevealed ? (
-
             <>
               <Text style={modalStyles.title}>View Contact Details?</Text>
               <Text style={modalStyles.subtitle}>
-                You're about to reveal the owner's contact for
+                You're about to see the agent's contact details for
               </Text>
               <Text style={modalStyles.propertyName} numberOfLines={2}>
                 {propertyTitle}
@@ -260,7 +231,6 @@ const ContactRevealModal = ({
               </TouchableOpacity>
             </>
           ) : (
-
             <>
               <View style={modalStyles.successBadge}>
                 <Ionicons name="checkmark-circle" size={16} color={colors.success} />
@@ -270,13 +240,15 @@ const ContactRevealModal = ({
               </View>
 
               <Text style={modalStyles.title}>{revealedData.ownerName}</Text>
-              <Text style={modalStyles.subtitle}>Owner / Listed by</Text>
+              <Text style={modalStyles.subtitle}>Listing agent</Text>
 
               {revealedData.phone ? (
                 <TouchableOpacity
                   style={modalStyles.contactRow}
                   onPress={() => onDial(revealedData.phone!)}
                   activeOpacity={0.75}
+                  accessibilityRole="link"
+                  accessibilityLabel={`Call ${revealedData.phone}`}
                 >
                   <View style={modalStyles.contactIconWrap}>
                     <Ionicons name="call" size={18} color={colors.primary} />
@@ -290,7 +262,19 @@ const ContactRevealModal = ({
               ) : null}
 
               {revealedData.email ? (
-                <View style={modalStyles.contactRow}>
+                // Call, Email and a message: three ways to reach the agent (ADR-0007).
+                <TouchableOpacity
+                  style={modalStyles.contactRow}
+                  onPress={() => {
+                    const subject = encodeURIComponent(propertyTitle ?? 'Your listing');
+                    Linking.openURL(`mailto:${revealedData.email}?subject=${subject}`).catch(() =>
+                      Alert.alert('Email', revealedData.email!),
+                    );
+                  }}
+                  activeOpacity={0.75}
+                  accessibilityRole="link"
+                  accessibilityLabel={`Email ${revealedData.email}`}
+                >
                   <View style={modalStyles.contactIconWrap}>
                     <Ionicons name="mail" size={18} color={colors.primary} />
                   </View>
@@ -298,7 +282,8 @@ const ContactRevealModal = ({
                     <Text style={modalStyles.contactLabel}>Email</Text>
                     <Text style={modalStyles.contactValue}>{revealedData.email}</Text>
                   </View>
-                </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.textLight} />
+                </TouchableOpacity>
               ) : null}
 
               <TouchableOpacity style={modalStyles.doneBtn} onPress={onClose}>
@@ -311,6 +296,10 @@ const ContactRevealModal = ({
     </Modal>
   );
 };
+
+// Guests read the public profile, which has no count: they see a dash.
+const formatConnects = (n?: number) =>
+  n == null || n <= 0 ? '—' : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`;
 
 const PropertyDetailScreen = () => {
   const route = useRoute();
@@ -325,11 +314,18 @@ const PropertyDetailScreen = () => {
   // Broader than isBuyer: also lets REALTOR accounts contact/message another listing's owner
   // (co-brokerage, referrals) — matches the backend's reveal-contact @PreAuthorize. Buyer-only UI
   // (Favorites) must keep using isBuyer, not this.
-  const canContact = useSelector((state: RootState) => canContactPropertyOwner(state.auth.user?.roles));
+  const canContact = useSelector((state: RootState) =>
+    canContactPropertyOwner(state.auth.user?.roles),
+  );
   const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
+  const { requireAuth } = useRequireAuth();
+  // Guests see the heart and the contact buttons; each asks them to sign in first and
+  // then carries on (ADR-0010 Am. 3).
+  const showHeart = isBuyer || !isAuthenticated;
+  const showContact = canContact || !isAuthenticated;
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [descExpanded, setDescExpanded] = useState(false);
-  const galleryRef = useRef<ScrollView>(null);
+  const galleryRef = useRef<ScrollViewInstance>(null);
 
   const [revealModalVisible, setRevealModalVisible] = useState(false);
   const [revealedContact, setRevealedContact] = useState<ContactRevealResponse | null>(null);
@@ -348,11 +344,13 @@ const PropertyDetailScreen = () => {
       if (canContact && isAuthenticated && userId && !revealedContact) {
         AsyncStorage.getItem(`revealed_contact_${userId}_${id}`).then((cached) => {
           if (cached) {
-            try { setRevealedContact(JSON.parse(cached)); } catch {}
+            try {
+              setRevealedContact(JSON.parse(cached));
+            } catch {}
           }
         });
       }
-    }, [id, refetch, isAuthenticated, canContact, revealedContact])
+    }, [id, refetch, isAuthenticated, canContact, revealedContact]),
   );
   const { data: isFavorite, isLoading: checkLoading } = useFavoriteCheckQuery(id, isBuyer);
   const addFavorite = useAddFavoriteMutation();
@@ -373,12 +371,9 @@ const PropertyDetailScreen = () => {
     });
   };
 
+  // Guests reveal through the public route and send a guest inquiry (ADR-0007 Am. 2).
   const openRevealModal = () => {
-    if (!isAuthenticated) {
-      (navigation as any).navigate('Login');
-      return;
-    }
-    if (!canContact) return;
+    if (!showContact) return;
     setRevealModalVisible(true);
   };
 
@@ -417,6 +412,7 @@ const PropertyDetailScreen = () => {
 
   const favoriteBlocked = checkLoading || addFavorite.isPending || removeFavorite.isPending;
   const toggleFavorite = () => {
+    if (!requireAuth({ type: 'favorite', propertyId: id })) return;
     if (favoriteBlocked) return;
     if (isFavorite) removeFavorite.mutate(id);
     else addFavorite.mutate(id);
@@ -434,7 +430,7 @@ const PropertyDetailScreen = () => {
   };
 
   const errorMessage = isError
-    ? (error as any)?.response?.data?.message ?? 'Could not load this property.'
+    ? ((error as any)?.response?.data?.message ?? 'Could not load this property.')
     : null;
 
   // Bug 8: `property.images` comes from an unordered backend Set, so its array order is
@@ -444,7 +440,9 @@ const PropertyDetailScreen = () => {
         .sort((a: any, b: any) => (b.isPrimary ? 1 : 0) - (a.isPrimary ? 1 : 0))
         .map((img: any) => img.imageUrl)
         .filter(Boolean) as string[])
-    : property?.primaryImageUrl ? [property.primaryImageUrl] : [];
+    : property?.primaryImageUrl
+      ? [property.primaryImageUrl]
+      : [];
 
   const goToPrev = () => {
     const next = Math.max(0, activeImageIndex - 1);
@@ -472,17 +470,20 @@ const PropertyDetailScreen = () => {
   }
 
   const listingLabel =
-    property.listingType === 'SALE' ? 'BUY'
-    : property.listingType === 'RENT' ? 'RENT'
-    : property.listingType === 'LEASE' ? 'LEASE'
-    : property.listingType;
+    property.listingType === 'SALE'
+      ? 'BUY'
+      : property.listingType === 'RENT'
+        ? 'RENT'
+        : property.listingType === 'LEASE'
+          ? 'LEASE'
+          : property.listingType;
   const isRecurringPrice = property.listingType === 'RENT' || property.listingType === 'LEASE';
   const isRealtorVerified = realtorProfile?.verificationStatus === 'VERIFIED';
   const descTooLong = (property.description?.length ?? 0) > 250;
   const descText =
     descTooLong && !descExpanded
       ? property.description!.slice(0, 250) + '…'
-      : property.description ?? '';
+      : (property.description ?? '');
 
   const amenitiesByCategory = (property.amenities ?? []).reduce<Record<string, string[]>>(
     (acc, a: any) => {
@@ -491,7 +492,7 @@ const PropertyDetailScreen = () => {
       acc[cat].push(a.name);
       return acc;
     },
-    {}
+    {},
   );
 
   const quickStats: { icon: string; value: string; label: string }[] = [
@@ -507,16 +508,21 @@ const PropertyDetailScreen = () => {
     },
     {
       icon: 'resize-outline',
-      value: (property.carpetArea ?? property.builtUpArea) != null
-        ? `${(property.carpetArea ?? property.builtUpArea)!.toLocaleString()}`
-        : '--',
+      value:
+        (property.carpetArea ?? property.builtUpArea) != null
+          ? `${(property.carpetArea ?? property.builtUpArea)!.toLocaleString()}`
+          : '--',
       label: 'sq.ft',
     },
-    ...(property.floorNumber != null ? [{
-      icon: 'business-outline',
-      value: `${property.floorNumber}${property.totalFloors ? `/${property.totalFloors}` : ''}`,
-      label: 'Floor',
-    }] : []),
+    ...(property.floorNumber != null
+      ? [
+          {
+            icon: 'business-outline',
+            value: `${property.floorNumber}${property.totalFloors ? `/${property.totalFloors}` : ''}`,
+            label: 'Floor',
+          },
+        ]
+      : []),
   ];
 
   const specItems: { icon: string; value: string; label: string; empty?: boolean }[] = [
@@ -538,43 +544,72 @@ const PropertyDetailScreen = () => {
       label: 'Parking',
       empty: property.parkingCovered == null && property.parkingOpen == null,
     },
-    ...(property.builtUpArea != null ? [{
-      icon: 'expand-outline',
-      value: `${property.builtUpArea.toLocaleString()} sqft`,
-      label: 'Built-up',
-    }] : []),
-    ...(property.carpetArea != null ? [{
-      icon: 'resize-outline',
-      value: `${property.carpetArea.toLocaleString()} sqft`,
-      label: 'Carpet',
-    }] : []),
-    ...(property.balconies != null ? [{
-      icon: 'sunny-outline',
-      value: `${property.balconies}`,
-      label: 'Balconies',
-    }] : []),
-    ...(property.plotArea != null ? [{
-      icon: 'map-outline',
-      value: `${property.plotArea.toLocaleString()} sqft`,
-      label: 'Plot Area',
-    }] : []),
-    ...(property.facingDirection ? [{
-      icon: 'compass-outline',
-      value: property.facingDirection.replace(/_/g, '-'),
-      label: 'Facing',
-    }] : []),
-    ...(property.ageOfProperty != null ? [{
-      icon: 'time-outline',
-      value: property.ageOfProperty === 0
-        ? 'New'
-        : `${property.ageOfProperty} yr${property.ageOfProperty !== 1 ? 's' : ''}`,
-      label: 'Age',
-    }] : []),
-    ...(property.totalFloors != null ? [{
-      icon: 'layers-outline',
-      value: `${property.totalFloors}`,
-      label: 'Total Floors',
-    }] : []),
+    ...(property.builtUpArea != null
+      ? [
+          {
+            icon: 'expand-outline',
+            value: `${property.builtUpArea.toLocaleString()} sqft`,
+            label: 'Built-up',
+          },
+        ]
+      : []),
+    ...(property.carpetArea != null
+      ? [
+          {
+            icon: 'resize-outline',
+            value: `${property.carpetArea.toLocaleString()} sqft`,
+            label: 'Carpet',
+          },
+        ]
+      : []),
+    ...(property.balconies != null
+      ? [
+          {
+            icon: 'sunny-outline',
+            value: `${property.balconies}`,
+            label: 'Balconies',
+          },
+        ]
+      : []),
+    ...(property.plotArea != null
+      ? [
+          {
+            icon: 'map-outline',
+            value: `${property.plotArea.toLocaleString()} sqft`,
+            label: 'Plot Area',
+          },
+        ]
+      : []),
+    ...(property.facingDirection
+      ? [
+          {
+            icon: 'compass-outline',
+            value: property.facingDirection.replace(/_/g, '-'),
+            label: 'Facing',
+          },
+        ]
+      : []),
+    ...(property.ageOfProperty != null
+      ? [
+          {
+            icon: 'time-outline',
+            value:
+              property.ageOfProperty === 0
+                ? 'New'
+                : `${property.ageOfProperty} yr${property.ageOfProperty !== 1 ? 's' : ''}`,
+            label: 'Age',
+          },
+        ]
+      : []),
+    ...(property.totalFloors != null
+      ? [
+          {
+            icon: 'layers-outline',
+            value: `${property.totalFloors}`,
+            label: 'Total Floors',
+          },
+        ]
+      : []),
   ];
 
   const profileItems: { icon: string; label: string; value: string; empty?: boolean }[] = [
@@ -588,7 +623,7 @@ const PropertyDetailScreen = () => {
     },
     {
       icon: 'key-outline',
-      label: 'Possession',
+      label: 'Availability',
       value: property.possessionStatus
         ? (POSSESSION_LABELS[property.possessionStatus] ?? property.possessionStatus)
         : 'Not specified',
@@ -604,27 +639,39 @@ const PropertyDetailScreen = () => {
     },
     {
       icon: 'water-outline',
-      label: 'Water Supply',
+      label: 'Water',
       value: property.waterSupply
         ? (WATER_LABELS[property.waterSupply] ?? property.waterSupply)
         : 'Not specified',
       empty: !property.waterSupply,
     },
-    ...(property.availableFrom ? [{
-      icon: 'calendar-outline',
-      label: 'Available From',
-      value: formatDate(property.availableFrom),
-    }] : []),
-    ...(property.maintenanceCharge != null ? [{
-      icon: 'cash-outline',
-      label: 'Maintenance',
-      value: `$${property.maintenanceCharge.toLocaleString()}/mo`,
-    }] : []),
-    ...(property.depositAmount != null ? [{
-      icon: 'wallet-outline',
-      label: 'Deposit',
-      value: formatPrice(Number(property.depositAmount)),
-    }] : []),
+    ...(property.availableFrom
+      ? [
+          {
+            icon: 'calendar-outline',
+            label: 'Available From',
+            value: formatDate(property.availableFrom),
+          },
+        ]
+      : []),
+    ...(property.maintenanceCharge != null
+      ? [
+          {
+            icon: 'cash-outline',
+            label: 'Maintenance',
+            value: `$${property.maintenanceCharge.toLocaleString()}/mo`,
+          },
+        ]
+      : []),
+    ...(property.depositAmount != null
+      ? [
+          {
+            icon: 'wallet-outline',
+            label: 'Deposit',
+            value: formatPrice(Number(property.depositAmount)),
+          },
+        ]
+      : []),
   ];
 
   const hasPhone = !!(property.ownerPhoneMasked ?? property.ownerPhone);
@@ -633,7 +680,6 @@ const PropertyDetailScreen = () => {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-
         {imageUrls.length > 0 ? (
           <View style={styles.galleryWrap}>
             <ScrollView
@@ -649,7 +695,12 @@ const PropertyDetailScreen = () => {
               style={styles.galleryScroll}
             >
               {imageUrls.map((url, idx) => (
-                <Image key={idx} testID={`galleryImage-${idx}`} source={{ uri: url }} style={styles.image} />
+                <Image
+                  key={idx}
+                  testID={`galleryImage-${idx}`}
+                  source={{ uri: url }}
+                  style={styles.image}
+                />
               ))}
             </ScrollView>
 
@@ -672,18 +723,24 @@ const PropertyDetailScreen = () => {
               style={styles.galleryGradient}
               pointerEvents="none"
             />
-            <View style={[
-              styles.listingTypeBadge,
-              property.listingType === 'RENT' ? styles.rentBadge
-                : property.listingType === 'LEASE' ? styles.leaseBadge
-                : styles.saleBadge,
-            ]}>
+            <View
+              style={[
+                styles.listingTypeBadge,
+                property.listingType === 'RENT'
+                  ? styles.rentBadge
+                  : property.listingType === 'LEASE'
+                    ? styles.leaseBadge
+                    : styles.saleBadge,
+              ]}
+            >
               <Text style={styles.listingTypeText}>{listingLabel}</Text>
             </View>
             {imageUrls.length > 1 && (
               <View style={styles.photoCount}>
                 <Ionicons name="camera-outline" size={11} color={colors.white} />
-                <Text style={styles.photoCountText}>{activeImageIndex + 1}/{imageUrls.length}</Text>
+                <Text style={styles.photoCountText}>
+                  {activeImageIndex + 1}/{imageUrls.length}
+                </Text>
               </View>
             )}
             <View style={styles.imageHeaderOverlay}>
@@ -691,7 +748,7 @@ const PropertyDetailScreen = () => {
                 <Ionicons name="arrow-back" size={20} color={colors.white} />
               </TouchableOpacity>
               <View style={styles.overlayRight}>
-                {isBuyer ? (
+                {showHeart ? (
                   <TouchableOpacity
                     onPress={toggleFavorite}
                     style={[styles.overlayBtn, favoriteBlocked && { opacity: 0.45 }]}
@@ -716,12 +773,16 @@ const PropertyDetailScreen = () => {
           <View style={styles.noImageWrap}>
             <Ionicons name="image-outline" size={52} color={colors.border} />
             <Text style={styles.noImageLabel}>No photos available</Text>
-            <View style={[
-              styles.listingTypeBadge,
-              property.listingType === 'RENT' ? styles.rentBadge
-                : property.listingType === 'LEASE' ? styles.leaseBadge
-                : styles.saleBadge,
-            ]}>
+            <View
+              style={[
+                styles.listingTypeBadge,
+                property.listingType === 'RENT'
+                  ? styles.rentBadge
+                  : property.listingType === 'LEASE'
+                    ? styles.leaseBadge
+                    : styles.saleBadge,
+              ]}
+            >
               <Text style={styles.listingTypeText}>{listingLabel}</Text>
             </View>
             <View style={styles.imageHeaderOverlay}>
@@ -729,7 +790,7 @@ const PropertyDetailScreen = () => {
                 <Ionicons name="arrow-back" size={20} color={colors.text} />
               </TouchableOpacity>
               <View style={styles.overlayRight}>
-                {isBuyer ? (
+                {showHeart ? (
                   <TouchableOpacity
                     onPress={toggleFavorite}
                     style={[styles.overlayBtnDark, favoriteBlocked && { opacity: 0.45 }]}
@@ -753,7 +814,6 @@ const PropertyDetailScreen = () => {
         )}
 
         <View style={styles.content}>
-
           <View style={styles.priceRow}>
             <View>
               <Text style={styles.price}>{formatPrice(property.price)}</Text>
@@ -891,11 +951,16 @@ const PropertyDetailScreen = () => {
               <Text style={styles.sectionTitle}>Amenities</Text>
               <View style={styles.amenitiesWrap}>
                 {Object.entries(amenitiesByCategory).map(([cat, names]) => {
-                  const catMeta = AMENITY_ICONS[cat] ?? { icon: 'star-outline', color: colors.primary };
+                  const catMeta = AMENITY_ICONS[cat] ?? {
+                    icon: 'star-outline',
+                    color: colors.primary,
+                  };
                   return (
                     <View key={cat} style={styles.amenityGroup}>
                       <View style={styles.amenityCategoryHeader}>
-                        <View style={[styles.amenityCatIcon, { backgroundColor: catMeta.color + '18' }]}>
+                        <View
+                          style={[styles.amenityCatIcon, { backgroundColor: catMeta.color + '18' }]}
+                        >
                           <Ionicons name={catMeta.icon as any} size={14} color={catMeta.color} />
                         </View>
                         <Text style={[styles.amenityCategoryLabel, { color: catMeta.color }]}>
@@ -935,7 +1000,7 @@ const PropertyDetailScreen = () => {
                   <Text style={styles.addressLine}>
                     {[property.locality, property.city].filter(Boolean).join(', ')}
                   </Text>
-                  {(property.state || property.postalCode) ? (
+                  {property.state || property.postalCode ? (
                     <Text style={styles.addressSub}>
                       {[property.state, property.postalCode].filter(Boolean).join(' · ')}
                     </Text>
@@ -943,7 +1008,11 @@ const PropertyDetailScreen = () => {
                 </View>
               </View>
               {property.latitude && property.longitude ? (
-                <TouchableOpacity style={styles.viewMapsBtn} onPress={openInMaps} activeOpacity={0.75}>
+                <TouchableOpacity
+                  style={styles.viewMapsBtn}
+                  onPress={openInMaps}
+                  activeOpacity={0.75}
+                >
                   <Ionicons name="navigate-outline" size={14} color={colors.primary} />
                   <Text style={styles.viewMapsBtnText}>View on Maps</Text>
                 </TouchableOpacity>
@@ -979,17 +1048,24 @@ const PropertyDetailScreen = () => {
               >
                 <View style={styles.ownerCard}>
                   {realtorProfile?.profilePhotoUrl ? (
-                    <Image source={{ uri: realtorProfile.profilePhotoUrl }} style={styles.ownerAvatarImage} />
+                    <Image
+                      source={{ uri: realtorProfile.profilePhotoUrl }}
+                      style={styles.ownerAvatarImage}
+                    />
                   ) : (
                     <View style={styles.ownerAvatar}>
                       <Ionicons name="person" size={22} color={colors.white} />
                     </View>
                   )}
                   <View style={styles.ownerInfo}>
-                    <Text style={styles.ownerName}>{realtorProfile?.name ?? property.ownerName}</Text>
+                    <Text style={styles.ownerName}>
+                      {realtorProfile?.name ?? property.ownerName}
+                    </Text>
                     <Text style={styles.ownerRole}>
                       {property.ownerIsRealtor
-                        ? isRealtorVerified ? 'Verified Realtor' : 'Real Estate Agent'
+                        ? isRealtorVerified
+                          ? 'Verified Agent'
+                          : 'Real Estate Agent'
                         : 'Property Owner'}
                     </Text>
                   </View>
@@ -1008,8 +1084,17 @@ const PropertyDetailScreen = () => {
                         size={15}
                         color={isRealtorVerified ? colors.success : colors.textLight}
                       />
-                      <Text style={[styles.trustValue, { color: isRealtorVerified ? colors.success : colors.textSecondary }]}>
-                        {isRealtorVerified ? 'Verified' : 'Unverified'}
+                      <Text
+                        style={[
+                          styles.trustValue,
+                          { color: isRealtorVerified ? colors.success : colors.textSecondary },
+                        ]}
+                      >
+                        {isRealtorVerified
+                          ? 'Verified'
+                          : realtorProfile.verificationStatus
+                            ? 'Unverified'
+                            : '—'}
                       </Text>
                       <Text style={styles.trustLabel}>Identity</Text>
                     </View>
@@ -1024,16 +1109,14 @@ const PropertyDetailScreen = () => {
                           ? realtorProfile.ratingAverage.toFixed(1)
                           : '—'}
                       </Text>
-                      <Text style={styles.trustLabel}>{`${realtorProfile.ratingCount ?? 0} reviews`}</Text>
+                      <Text
+                        style={styles.trustLabel}
+                      >{`${realtorProfile.ratingCount ?? 0} reviews`}</Text>
                     </View>
                     <View style={styles.trustItem}>
                       <Ionicons name="people-outline" size={15} color={colors.primary} />
                       <Text style={styles.trustValue}>
-                        {(realtorProfile.totalUserInteractions ?? 0) > 0
-                          ? realtorProfile.totalUserInteractions >= 1000
-                            ? `${(realtorProfile.totalUserInteractions / 1000).toFixed(1)}k`
-                            : `${realtorProfile.totalUserInteractions}`
-                          : '—'}
+                        {formatConnects(realtorProfile.totalUserInteractions)}
                       </Text>
                       <Text style={styles.trustLabel}>Connects</Text>
                     </View>
@@ -1041,7 +1124,9 @@ const PropertyDetailScreen = () => {
                 )}
 
                 {realtorProfile?.bio ? (
-                  <Text style={styles.realtorBio} numberOfLines={2}>{realtorProfile.bio}</Text>
+                  <Text style={styles.realtorBio} numberOfLines={2}>
+                    {realtorProfile.bio}
+                  </Text>
                 ) : null}
               </TouchableOpacity>
               {property.ownerIsRealtor && (
@@ -1049,72 +1134,74 @@ const PropertyDetailScreen = () => {
               )}
             </View>
           )}
-
         </View>
       </ScrollView>
 
-      {canContact && !isOwnListing && <View style={[styles.footer, { paddingBottom: isContacted ? spacing.md : Math.max(spacing.md, insets.bottom) }]}>
-
-        <TouchableOpacity
-          style={[styles.callButton, isContacted && styles.callButtonContacted]}
-          onPress={isContacted && revealedContact?.phone
-            ? () => handleDial(revealedContact.phone!)
-            : openRevealModal
-          }
-          activeOpacity={0.85}
+      {showContact && !isOwnListing && (
+        <View
+          style={[
+            styles.footer,
+            { paddingBottom: isContacted ? spacing.md : Math.max(spacing.md, insets.bottom) },
+          ]}
         >
-          {isContacted && revealedContact?.phone ? (
-            <>
-              <Ionicons name="call" size={16} color={colors.success} />
-              <Text style={[styles.callButtonText, { color: colors.success }]}>Call</Text>
-            </>
-          ) : isContacted ? (
-            <>
-              <Ionicons name="person-circle-outline" size={16} color={colors.success} />
-              <Text style={[styles.callButtonText, { color: colors.success }]}>View Details</Text>
-            </>
-          ) : hasPhone ? (
-            <>
-              <Ionicons name="call-outline" size={16} color={colors.primary} />
-              <View style={styles.maskedPhoneWrap}>
-                <Text style={styles.callButtonText} numberOfLines={1}>
-                  {property.ownerPhoneMasked ?? 'Show Phone'}
-                </Text>
-                <Ionicons name="lock-closed" size={10} color={colors.textLight} />
-              </View>
-            </>
-          ) : (
-            <>
-              <Ionicons name="person-outline" size={16} color={colors.primary} />
-              <Text style={styles.callButtonText}>Show Contact</Text>
-            </>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.inquiryButton}
-          onPress={openInquiry}
-          activeOpacity={0.85}
-        >
-          <LinearGradient
-            colors={[colors.primary, colors.primaryDark]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.inquiryGradient}
+          <TouchableOpacity
+            style={[styles.callButton, isContacted && styles.callButtonContacted]}
+            onPress={
+              isContacted && revealedContact?.phone
+                ? () => handleDial(revealedContact.phone!)
+                : openRevealModal
+            }
+            activeOpacity={0.85}
           >
-            <Ionicons name="chatbubble-ellipses" size={18} color={colors.white} />
-            <Text style={styles.inquiryButtonText}>Send Enquiry</Text>
-          </LinearGradient>
-        </TouchableOpacity>
-      </View>}
+            {isContacted && revealedContact?.phone ? (
+              <>
+                <Ionicons name="call" size={16} color={colors.success} />
+                <Text style={[styles.callButtonText, { color: colors.success }]}>Call</Text>
+              </>
+            ) : isContacted ? (
+              <>
+                <Ionicons name="person-circle-outline" size={16} color={colors.success} />
+                <Text style={[styles.callButtonText, { color: colors.success }]}>View Details</Text>
+              </>
+            ) : hasPhone ? (
+              <>
+                <Ionicons name="call-outline" size={16} color={colors.primary} />
+                <View style={styles.maskedPhoneWrap}>
+                  <Text style={styles.callButtonText} numberOfLines={1}>
+                    {property.ownerPhoneMasked ?? 'Show Phone'}
+                  </Text>
+                  <Ionicons name="lock-closed" size={10} color={colors.textLight} />
+                </View>
+              </>
+            ) : (
+              <>
+                <Ionicons name="person-outline" size={16} color={colors.primary} />
+                <Text style={styles.callButtonText}>Show Contact</Text>
+              </>
+            )}
+          </TouchableOpacity>
 
-      {canContact && isContacted && (
-        <View style={[styles.contactedBanner, { paddingBottom: Math.max(6, insets.bottom) }]}>
-          <Ionicons name="checkmark-circle" size={14} color={colors.success} />
-          <Text style={styles.contactedBannerText}>You've contacted the owner</Text>
+          <TouchableOpacity style={styles.inquiryButton} onPress={openInquiry} activeOpacity={0.85}>
+            <LinearGradient
+              colors={[colors.primary, colors.primaryDark]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.inquiryGradient}
+            >
+              <Ionicons name="chatbubble-ellipses" size={18} color={colors.white} />
+              <Text style={styles.inquiryButtonText}>Send Enquiry</Text>
+            </LinearGradient>
+          </TouchableOpacity>
         </View>
       )}
-      {canContact && (
+
+      {showContact && isContacted && (
+        <View style={[styles.contactedBanner, { paddingBottom: Math.max(6, insets.bottom) }]}>
+          <Ionicons name="checkmark-circle" size={14} color={colors.success} />
+          <Text style={styles.contactedBannerText}>You've contacted the agent</Text>
+        </View>
+      )}
+      {showContact && (
         <ContactRevealModal
           visible={revealModalVisible}
           propertyTitle={property.title}
@@ -1337,10 +1424,18 @@ const styles = StyleSheet.create({
     gap: 10,
     position: 'relative',
   },
-  noImageLabel: { fontSize: typography.fontSize.sm, color: colors.textLight, fontWeight: '500' as any },
+  noImageLabel: {
+    fontSize: typography.fontSize.sm,
+    color: colors.textLight,
+    fontWeight: '500' as any,
+  },
   image: { width: SCREEN_WIDTH, height: 320, resizeMode: 'cover' },
   galleryGradient: {
-    position: 'absolute', top: 0, bottom: 0, left: 0, right: 0,
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
   },
 
   imageHeaderOverlay: {
@@ -1413,20 +1508,29 @@ const styles = StyleSheet.create({
   },
   photoCountText: { fontSize: 10, color: colors.white, fontWeight: '600' as any },
   listingTypeBadge: {
-    position: 'absolute', bottom: 44, left: spacing.sm,
-    paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8,
+    position: 'absolute',
+    bottom: 44,
+    left: spacing.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
   },
   saleBadge: { backgroundColor: colors.primary },
   rentBadge: { backgroundColor: '#2980B9' },
   leaseBadge: { backgroundColor: '#7D3C98' },
   listingTypeText: {
-    color: colors.white, fontSize: 10, fontWeight: typography.fontWeight.bold, letterSpacing: 0.5,
+    color: colors.white,
+    fontSize: 10,
+    fontWeight: typography.fontWeight.bold,
+    letterSpacing: 0.5,
   },
 
   content: { padding: spacing.lg },
 
   priceRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
     marginBottom: spacing.sm,
   },
   price: {
@@ -1438,19 +1542,37 @@ const styles = StyleSheet.create({
   priceSubtext: { fontSize: typography.fontSize.sm, color: colors.textSecondary, marginTop: 2 },
   badgeStack: { flexDirection: 'column', gap: 4, alignItems: 'flex-end' },
   verifiedBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: colors.successSurface, paddingHorizontal: 8, paddingVertical: 4,
-    borderRadius: 20, borderWidth: 1, borderColor: '#C6F6D5',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.successSurface,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#C6F6D5',
   },
   verifiedText: {
-    fontSize: typography.fontSize.xs, color: colors.success, fontWeight: typography.fontWeight.bold,
+    fontSize: typography.fontSize.xs,
+    color: colors.success,
+    fontWeight: typography.fontWeight.bold,
   },
   premiumBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 3,
-    backgroundColor: '#FEFCE8', paddingHorizontal: 8, paddingVertical: 4,
-    borderRadius: 20, borderWidth: 1, borderColor: '#FDE68A',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#FEFCE8',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
   },
-  premiumText: { fontSize: typography.fontSize.xs, color: '#B45309', fontWeight: typography.fontWeight.bold },
+  premiumText: {
+    fontSize: typography.fontSize.xs,
+    color: '#B45309',
+    fontWeight: typography.fontWeight.bold,
+  },
 
   title: {
     fontSize: typography.fontSize.xl,
@@ -1460,11 +1582,20 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   locationRow: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginBottom: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    marginBottom: spacing.lg,
   },
   locationDot: {
-    width: 20, height: 20, borderRadius: 10, backgroundColor: colors.primary,
-    alignItems: 'center', justifyContent: 'center', marginTop: 2, flexShrink: 0,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+    flexShrink: 0,
   },
   locationText: { fontSize: typography.fontSize.sm, color: colors.textSecondary, flex: 1 },
 
@@ -1480,9 +1611,15 @@ const styles = StyleSheet.create({
   },
   quickStat: { flex: 1, alignItems: 'center', gap: 3 },
   quickStatValue: {
-    fontSize: typography.fontSize.md, fontWeight: typography.fontWeight.bold, color: colors.text,
+    fontSize: typography.fontSize.md,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.text,
   },
-  quickStatLabel: { fontSize: 10, color: colors.textSecondary, fontWeight: typography.fontWeight.medium },
+  quickStatLabel: {
+    fontSize: 10,
+    color: colors.textSecondary,
+    fontWeight: typography.fontWeight.medium,
+  },
   quickStatDivider: { width: 1, backgroundColor: colors.border, marginVertical: spacing.xs },
 
   section: { marginBottom: spacing.lg },
@@ -1512,14 +1649,24 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   specChipIcon: {
-    width: 40, height: 40, borderRadius: 12,
-    backgroundColor: colors.primarySurface, alignItems: 'center', justifyContent: 'center',
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: colors.primarySurface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   specChipValue: {
-    fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.bold,
-    color: colors.text, textAlign: 'center',
+    fontSize: typography.fontSize.sm,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.text,
+    textAlign: 'center',
   },
-  specChipLabel: { fontSize: typography.fontSize.xs, color: colors.textSecondary, textAlign: 'center' },
+  specChipLabel: {
+    fontSize: typography.fontSize.xs,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
 
   profileCard: {
     backgroundColor: colors.surface,
@@ -1537,11 +1684,16 @@ const styles = StyleSheet.create({
   },
   infoRowLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   infoRowLabel: {
-    fontSize: typography.fontSize.sm, color: colors.textSecondary, fontWeight: typography.fontWeight.medium,
+    fontSize: typography.fontSize.sm,
+    color: colors.textSecondary,
+    fontWeight: typography.fontWeight.medium,
   },
   infoRowValue: {
-    fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.semibold, color: colors.text,
-    maxWidth: '50%', textAlign: 'right',
+    fontSize: typography.fontSize.sm,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.text,
+    maxWidth: '50%',
+    textAlign: 'right',
   },
   infoRowDivider: { height: 1, backgroundColor: colors.borderLight, marginHorizontal: spacing.md },
 
@@ -1555,10 +1707,18 @@ const styles = StyleSheet.create({
   },
   activityStat: { flex: 1, alignItems: 'center', gap: 5 },
   activityIcon: {
-    width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   activityValue: { fontSize: typography.fontSize.xl, fontWeight: typography.fontWeight.extrabold },
-  activityLabel: { fontSize: typography.fontSize.xs, color: colors.textSecondary, fontWeight: typography.fontWeight.medium },
+  activityLabel: {
+    fontSize: typography.fontSize.xs,
+    color: colors.textSecondary,
+    fontWeight: typography.fontWeight.medium,
+  },
   activityDivider: { width: 1, backgroundColor: colors.borderLight, marginVertical: spacing.sm },
 
   descCard: {
@@ -1571,10 +1731,16 @@ const styles = StyleSheet.create({
   },
   description: { fontSize: typography.fontSize.md, color: colors.textSecondary, lineHeight: 24 },
   showMoreBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    alignSelf: 'flex-start',
+    paddingVertical: 4,
   },
   showMoreText: {
-    fontSize: typography.fontSize.sm, color: colors.primary, fontWeight: typography.fontWeight.semibold,
+    fontSize: typography.fontSize.sm,
+    color: colors.primary,
+    fontWeight: typography.fontWeight.semibold,
   },
 
   amenitiesWrap: { gap: spacing.md },
@@ -1588,95 +1754,179 @@ const styles = StyleSheet.create({
   },
   amenityCategoryHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   amenityCatIcon: {
-    width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   amenityCategoryLabel: {
-    fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.bold, letterSpacing: 0.3,
+    fontSize: typography.fontSize.sm,
+    fontWeight: typography.fontWeight.bold,
+    letterSpacing: 0.3,
   },
   amenityChipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   amenityChip: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: colors.backgroundSecondary,
-    paddingHorizontal: spacing.sm, paddingVertical: 5, borderRadius: 10,
-    borderWidth: 1, borderColor: colors.borderLight,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 5,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
   },
   amenityChipText: {
-    fontSize: typography.fontSize.xs, color: colors.text, fontWeight: typography.fontWeight.medium,
+    fontSize: typography.fontSize.xs,
+    color: colors.text,
+    fontWeight: typography.fontWeight.medium,
   },
 
   locationCard: {
-    backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md,
-    borderWidth: 1, borderColor: colors.borderLight, gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    gap: spacing.md,
   },
   locationCardRow: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
   locationCardIcon: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primarySurface,
-    alignItems: 'center', justifyContent: 'center',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.primarySurface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   addressLine: {
-    fontSize: typography.fontSize.sm, color: colors.text,
-    fontWeight: typography.fontWeight.medium, lineHeight: 20,
+    fontSize: typography.fontSize.sm,
+    color: colors.text,
+    fontWeight: typography.fontWeight.medium,
+    lineHeight: 20,
   },
   addressSub: { fontSize: typography.fontSize.xs, color: colors.textSecondary, marginTop: 2 },
   viewMapsBtn: {
-    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5,
-    backgroundColor: colors.primarySurface, paddingHorizontal: spacing.md, paddingVertical: 7,
-    borderRadius: 10, borderWidth: 1, borderColor: colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    backgroundColor: colors.primarySurface,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   viewMapsBtnText: {
-    fontSize: typography.fontSize.sm, color: colors.primary, fontWeight: typography.fontWeight.semibold,
+    fontSize: typography.fontSize.sm,
+    color: colors.primary,
+    fontWeight: typography.fontWeight.semibold,
   },
 
   metaDates: {
-    flexDirection: 'row', justifyContent: 'space-between', marginBottom: spacing.lg, paddingHorizontal: 2,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: spacing.lg,
+    paddingHorizontal: 2,
   },
   metaDate: { fontSize: typography.fontSize.xs, color: colors.textLight },
 
   ownerCard: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    backgroundColor: colors.surface, borderRadius: 14, padding: spacing.md,
-    borderWidth: 1, borderColor: colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   ownerAvatar: {
-    width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primary,
-    alignItems: 'center', justifyContent: 'center',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  ownerAvatarImage: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.backgroundSecondary },
+  ownerAvatarImage: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.backgroundSecondary,
+  },
   ownerInfo: { flex: 1 },
-  ownerName: { fontSize: typography.fontSize.md, fontWeight: typography.fontWeight.bold, color: colors.text },
+  ownerName: {
+    fontSize: typography.fontSize.md,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.text,
+  },
   ownerRole: { fontSize: typography.fontSize.sm, color: colors.textSecondary, marginTop: 2 },
   ownerChevronWrap: {
-    width: 28, height: 28, borderRadius: 8, backgroundColor: colors.backgroundSecondary,
-    alignItems: 'center', justifyContent: 'center',
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: colors.backgroundSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   trustGrid: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   trustItem: {
-    flex: 1, backgroundColor: colors.backgroundSecondary, borderRadius: 12,
-    padding: spacing.sm, borderWidth: 1, borderColor: colors.borderLight,
-    alignItems: 'center', gap: 3,
+    flex: 1,
+    backgroundColor: colors.backgroundSecondary,
+    borderRadius: 12,
+    padding: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    alignItems: 'center',
+    gap: 3,
   },
   trustItemVerified: { backgroundColor: colors.successSurface, borderColor: '#C6F6D5' },
-  trustValue: { fontSize: typography.fontSize.sm, color: colors.text, fontWeight: typography.fontWeight.bold },
+  trustValue: {
+    fontSize: typography.fontSize.sm,
+    color: colors.text,
+    fontWeight: typography.fontWeight.bold,
+  },
   trustLabel: { fontSize: typography.fontSize.xs, color: colors.textSecondary },
   realtorBio: {
-    marginTop: spacing.sm, fontSize: typography.fontSize.sm, color: colors.textSecondary, lineHeight: 20,
+    marginTop: spacing.sm,
+    fontSize: typography.fontSize.sm,
+    color: colors.textSecondary,
+    lineHeight: 20,
   },
   viewProfileHint: {
-    marginTop: spacing.xs, fontSize: typography.fontSize.xs, color: colors.primary, textAlign: 'right',
+    marginTop: spacing.xs,
+    fontSize: typography.fontSize.xs,
+    color: colors.primary,
+    textAlign: 'right',
   },
 
   footer: {
-    flexDirection: 'row', padding: spacing.md, gap: spacing.sm,
-    borderTopWidth: 1, borderTopColor: colors.borderLight,
+    flexDirection: 'row',
+    padding: spacing.md,
+    gap: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderLight,
     backgroundColor: colors.surface,
     shadowColor: colors.primary,
     shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.06, shadowRadius: 8, elevation: 6,
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 6,
   },
   callButton: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-    paddingHorizontal: spacing.md, height: 52, borderRadius: 14,
-    borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.primarySurface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    backgroundColor: colors.primarySurface,
     maxWidth: 160,
   },
   callButtonContacted: {
@@ -1684,18 +1934,31 @@ const styles = StyleSheet.create({
     backgroundColor: colors.successSurface,
   },
   maskedPhoneWrap: {
-    flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 1,
   },
   callButtonText: {
-    color: colors.primary, fontSize: typography.fontSize.sm,
-    fontWeight: typography.fontWeight.bold, flexShrink: 1,
+    color: colors.primary,
+    fontSize: typography.fontSize.sm,
+    fontWeight: typography.fontWeight.bold,
+    flexShrink: 1,
   },
   inquiryButton: { flex: 1, borderRadius: 14, overflow: 'hidden' },
   inquiryGradient: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: spacing.sm, height: 52,
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    height: 52,
   },
-  inquiryButtonText: { color: colors.white, fontSize: typography.fontSize.md, fontWeight: typography.fontWeight.bold },
+  inquiryButtonText: {
+    color: colors.white,
+    fontSize: typography.fontSize.md,
+    fontWeight: typography.fontWeight.bold,
+  },
 
   contactedBanner: {
     flexDirection: 'row',

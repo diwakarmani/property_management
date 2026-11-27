@@ -2,7 +2,6 @@ import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
-  TextInput,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -15,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, typography, spacing } from '@/theme';
 import { UserService } from '@/api/services/user.service';
 import Input from '@/components/common/Input';
+import type { TextInputInstance } from 'react-native';
 
 const ChangePasswordScreen = ({ navigation }: any) => {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -22,26 +22,28 @@ const ChangePasswordScreen = ({ navigation }: any) => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const currentRef = useRef<TextInput>(null);
-  const newPasswordRef = useRef<TextInput>(null);
-  const confirmRef = useRef<TextInput>(null);
+  const currentRef = useRef<TextInputInstance>(null);
+  const newPasswordRef = useRef<TextInputInstance>(null);
+  const confirmRef = useRef<TextInputInstance>(null);
 
   const handleSubmit = async () => {
     if (!currentPassword.trim()) {
-      Alert.alert('Required', 'Enter your current password'); return;
+      Alert.alert('Required', 'Enter your current password');
+      return;
     }
     if (newPassword.length < 8) {
-      Alert.alert('Invalid', 'New password must be at least 8 characters'); return;
+      Alert.alert('Invalid', 'New password must be at least 8 characters');
+      return;
     }
     if (newPassword !== confirmPassword) {
-      Alert.alert('Mismatch', 'New passwords do not match'); return;
+      Alert.alert('Mismatch', 'New passwords do not match');
+      return;
     }
     setSubmitting(true);
     try {
       await UserService.changePassword(currentPassword, newPassword, confirmPassword);
       navigation.goBack();
     } catch {
-
     } finally {
       setSubmitting(false);
     }
@@ -143,14 +145,20 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl * 4,
   },
   backRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     marginBottom: spacing.md,
   },
   backBtn: {
-    width: 32, height: 32, borderRadius: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     backgroundColor: colors.primarySurface,
-    borderWidth: 1, borderColor: colors.border,
-    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pageTitle: {
     fontSize: typography.fontSize.xl,
@@ -158,17 +166,29 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   infoCard: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     backgroundColor: colors.primarySurface,
-    borderRadius: 12, padding: spacing.md, marginBottom: spacing.lg,
-    borderWidth: 1, borderColor: colors.border,
+    borderRadius: 12,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   infoText: { fontSize: typography.fontSize.sm, color: colors.primary, flex: 1 },
   primaryBtn: {
-    backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
-    height: 52, borderRadius: 14, marginTop: spacing.xl,
-    shadowColor: colors.primary, shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35, shadowRadius: 10, elevation: 6,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 52,
+    borderRadius: 14,
+    marginTop: spacing.xl,
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 6,
   },
   primaryBtnText: {
     color: colors.white,

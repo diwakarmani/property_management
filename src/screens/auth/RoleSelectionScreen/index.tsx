@@ -1,12 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  Animated,
-  Alert,
-} from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Animated, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,30 +9,34 @@ import { selectRole, logout } from '@/store/slices/authSlice';
 import { getAvailableRoles, ROLE_META, type RoleKey } from '@/utils/roleUtils';
 
 const RoleSelectionScreen = () => {
-  const dispatch    = useDispatch<AppDispatch>();
-  const insets      = useSafeAreaInsets();
-  const { user }    = useSelector((state: RootState) => state.auth);
-  const slideAnim   = useRef(new Animated.Value(360)).current;
-  const fadeAnim    = useRef(new Animated.Value(0)).current;
+  const dispatch = useDispatch<AppDispatch>();
+  const insets = useSafeAreaInsets();
+  const { user } = useSelector((state: RootState) => state.auth);
+  const slideAnim = useState(() => new Animated.Value(360))[0];
+  const fadeAnim = useState(() => new Animated.Value(0))[0];
 
   const availableRoles = getAvailableRoles(user?.roles);
-  const initials = [user?.firstName?.[0], user?.lastName?.[0]]
-    .filter(Boolean).join('').toUpperCase() || '?';
+  const initials =
+    [user?.firstName?.[0], user?.lastName?.[0]].filter(Boolean).join('').toUpperCase() || '?';
 
   useEffect(() => {
     Animated.parallel([
       Animated.timing(fadeAnim, {
-        toValue: 1, duration: 260, useNativeDriver: true,
+        toValue: 1,
+        duration: 260,
+        useNativeDriver: true,
       }),
       Animated.spring(slideAnim, {
-        toValue: 0, tension: 65, friction: 10, useNativeDriver: true,
+        toValue: 0,
+        tension: 65,
+        friction: 10,
+        useNativeDriver: true,
       }),
     ]).start();
   }, []);
 
   const handleSelect = (role: RoleKey) => {
     dispatch(selectRole(role));
-
   };
 
   const handleSignOut = () => {
@@ -58,7 +55,6 @@ const RoleSelectionScreen = () => {
           { transform: [{ translateY: slideAnim }] },
         ]}
       >
-
         <View style={styles.handle} />
 
         <View style={styles.greeting}>
@@ -89,14 +85,15 @@ const RoleSelectionScreen = () => {
                 onPress={() => handleSelect(roleKey)}
                 activeOpacity={0.76}
               >
-
                 <View style={[styles.roleIcon, { backgroundColor: meta.color + '1A' }]}>
                   <Ionicons name={meta.icon as any} size={22} color={meta.color} />
                 </View>
 
                 <View style={styles.roleInfo}>
                   <Text style={styles.roleLabel}>{meta.label}</Text>
-                  <Text style={styles.roleDesc} numberOfLines={1}>{meta.description}</Text>
+                  <Text style={styles.roleDesc} numberOfLines={1}>
+                    {meta.description}
+                  </Text>
                 </View>
 
                 <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />

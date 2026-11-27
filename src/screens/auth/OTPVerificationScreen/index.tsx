@@ -1,17 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Alert,
-  TouchableOpacity,
-} from 'react-native';
+import { View, Text, StyleSheet, Alert, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useDispatch, useSelector } from 'react-redux';
 import { verifyOtp, sendOtp, clearError } from '@/store/slices/authSlice';
 import { colors, typography, spacing } from '@/theme';
-import Button from '@/components/common/Button';
 import OTPInput from '@/components/forms/OTPInput';
 import type { AppDispatch, RootState } from '@/store';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -52,7 +45,10 @@ const OTPVerificationScreen: React.FC<Props> = ({ route }) => {
     dispatch(clearError());
     const result = await dispatch(verifyOtp({ identifier, otpCode: otp }));
     if (!verifyOtp.fulfilled.match(result)) {
-      Alert.alert('Invalid Code', (result.payload as string) || 'The OTP entered is incorrect. Please try again.');
+      Alert.alert(
+        'Invalid Code',
+        (result.payload as string) || 'The OTP entered is incorrect. Please try again.',
+      );
     }
   };
 
@@ -91,7 +87,9 @@ const OTPVerificationScreen: React.FC<Props> = ({ route }) => {
             size={16}
             color={colors.primary}
           />
-          <Text style={styles.identifierText} numberOfLines={1}>{identifier}</Text>
+          <Text style={styles.identifierText} numberOfLines={1}>
+            {identifier}
+          </Text>
         </View>
 
         <View style={styles.otpContainer}>

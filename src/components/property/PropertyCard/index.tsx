@@ -1,12 +1,5 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ViewStyle,
-  StyleProp,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ViewStyle, StyleProp } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, typography, spacing } from '@/theme';
@@ -22,21 +15,25 @@ interface PropertyCardProps {
   onFavoriteToggle?: () => void;
 }
 
-const PropertyCard: React.FC<PropertyCardProps> = ({ property, onPress, style, isFavorited, onFavoriteToggle }) => {
+const PropertyCard: React.FC<PropertyCardProps> = ({
+  property,
+  onPress,
+  style,
+  isFavorited,
+  onFavoriteToggle,
+}) => {
   const listingLabel =
-    property.listingType === 'SALE' ? 'BUY'
-    : property.listingType === 'RENT' ? 'RENT'
-    : property.listingType === 'LEASE' ? 'LEASE'
-    : property.listingType;
+    property.listingType === 'SALE'
+      ? 'BUY'
+      : property.listingType === 'RENT'
+        ? 'RENT'
+        : property.listingType === 'LEASE'
+          ? 'LEASE'
+          : property.listingType;
   const isRecurringPrice = property.listingType === 'RENT' || property.listingType === 'LEASE';
 
   return (
-    <TouchableOpacity
-      style={[styles.container, style]}
-      onPress={onPress}
-      activeOpacity={0.92}
-    >
-
+    <TouchableOpacity style={[styles.container, style]} onPress={onPress} activeOpacity={0.92}>
       <View style={styles.imageContainer}>
         {property.primaryImageUrl ? (
           <OptimizedImage uri={property.primaryImageUrl} style={styles.image} />
@@ -67,10 +64,16 @@ const PropertyCard: React.FC<PropertyCardProps> = ({ property, onPress, style, i
               </View>
             )}
           </View>
-          <View style={[
-            styles.listingTypeBadge,
-            property.listingType === 'RENT' ? styles.rentBadge : property.listingType === 'LEASE' ? styles.leaseBadge : styles.saleBadge,
-          ]}>
+          <View
+            style={[
+              styles.listingTypeBadge,
+              property.listingType === 'RENT'
+                ? styles.rentBadge
+                : property.listingType === 'LEASE'
+                  ? styles.leaseBadge
+                  : styles.saleBadge,
+            ]}
+          >
             <Text style={styles.listingTypeText}>{listingLabel}</Text>
           </View>
         </View>
@@ -78,16 +81,24 @@ const PropertyCard: React.FC<PropertyCardProps> = ({ property, onPress, style, i
         <View style={styles.priceOnImage}>
           <Text style={styles.priceText}>{formatPrice(property.price)}</Text>
           {isRecurringPrice && (
-            <Text style={styles.priceSubtext}>{property.listingType === 'LEASE' ? '/lease' : '/mo'}</Text>
+            <Text style={styles.priceSubtext}>
+              {property.listingType === 'LEASE' ? '/lease' : '/mo'}
+            </Text>
           )}
         </View>
 
         {onFavoriteToggle && (
           <TouchableOpacity
             style={styles.heartBtn}
-            onPress={(e) => { (e as any).stopPropagation?.(); onFavoriteToggle(); }}
+            onPress={(e) => {
+              (e as any).stopPropagation?.();
+              onFavoriteToggle();
+            }}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
+            accessibilityState={{ selected: !!isFavorited }}
           >
             <View style={[styles.heartBtnInner, isFavorited && styles.heartBtnActive]}>
               <Ionicons
@@ -108,7 +119,7 @@ const PropertyCard: React.FC<PropertyCardProps> = ({ property, onPress, style, i
         <View style={styles.location}>
           <Ionicons name="location" size={12} color={colors.primary} />
           <Text style={styles.locationText} numberOfLines={1}>
-            {property.locality}, {property.city}
+            {[property.locality, property.city].filter(Boolean).join(', ')}
           </Text>
         </View>
 
@@ -121,7 +132,10 @@ const PropertyCard: React.FC<PropertyCardProps> = ({ property, onPress, style, i
               <Text style={styles.detailText}>{property.bedrooms}</Text>
             </View>
           )}
-          <View style={[styles.detailItem, styles.furnishingItem]} testID="property-card-furnishing">
+          <View
+            style={[styles.detailItem, styles.furnishingItem]}
+            testID="property-card-furnishing"
+          >
             <Ionicons name="cube-outline" size={13} color={colors.textSecondary} />
             <Text style={[styles.detailText, styles.furnishingText]} numberOfLines={1}>
               {property.furnishedStatus?.replace('_', ' ')}

@@ -20,16 +20,27 @@ const stats = {
 };
 
 describe('AdminDashboardScreen user routes', () => {
-  it('sends realtor and all-user actions to the same screen with distinct filters', async () => {
+  // Users is a tab holding a stack, so params must go to its ManageUsers screen (AdminNavigator).
+  it('sends agent and all-user actions to the same screen with distinct filters', async () => {
     (AnalyticsService.getPlatformStats as jest.Mock).mockResolvedValue({ data: { data: stats } });
     const navigation = { navigate: jest.fn() };
     const screen = render(<AdminDashboardScreen navigation={navigation} />);
 
-    await waitFor(() => expect(screen.getByText('Manage Realtors')).toBeTruthy());
-    fireEvent.press(screen.getByText('Manage Realtors'));
-    expect(navigation.navigate).toHaveBeenLastCalledWith('Users', { roleFilter: 'REALTOR' });
+    await waitFor(() => expect(screen.getByText('Agent accounts')).toBeTruthy());
+    fireEvent.press(screen.getByText('Agent accounts'));
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Users', {
+      screen: 'ManageUsers',
+      params: { roleFilter: 'REALTOR' },
+    });
 
     fireEvent.press(screen.getByText('Manage Users'));
-    expect(navigation.navigate).toHaveBeenLastCalledWith('Users', { roleFilter: null });
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Users', {
+      screen: 'ManageUsers',
+      params: { roleFilter: null },
+    });
+
+    // S8: agent applications and suspensions (ADR-0004).
+    fireEvent.press(screen.getByText('Agents & applications'));
+    expect(navigation.navigate).toHaveBeenLastCalledWith('AdminAgents', undefined);
   });
 });

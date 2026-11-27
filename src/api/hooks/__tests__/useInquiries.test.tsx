@@ -13,14 +13,19 @@ describe('useInquiries hooks', () => {
   let mock: MockAdapter;
   const makeWrapper = () => {
     const client = new QueryClient({
-      defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } },
+      defaultOptions: {
+        queries: { retry: false, gcTime: Infinity },
+        mutations: { retry: false, gcTime: Infinity },
+      },
     });
     const Wrapper = ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     );
     return { client, Wrapper };
   };
-  beforeEach(() => { mock = new MockAdapter(axiosClient); });
+  beforeEach(() => {
+    mock = new MockAdapter(axiosClient);
+  });
   afterEach(() => mock.restore());
 
   it('useReceivedInquiriesQuery returns the realtor/seller inbox', async () => {
@@ -47,6 +52,7 @@ describe('useInquiries hooks', () => {
         propertyId: 1,
         name: 'Test Buyer',
         email: 'buyer@test.example.com',
+        phone: '+15125550100',
         message: 'interested',
       });
     });
@@ -70,8 +76,12 @@ describe('useInquiries hooks', () => {
     await waitFor(() => expect(inbox.current.isSuccess).toBe(true));
     expect(inbox.current.data?.[0].status).toBe('NEW');
 
-    const { result: update } = renderHook(() => useUpdateInquiryStatusMutation(), { wrapper: Wrapper });
-    await act(async () => { await update.current.mutateAsync({ id: 5, status: 'CONTACTED' }); });
+    const { result: update } = renderHook(() => useUpdateInquiryStatusMutation(), {
+      wrapper: Wrapper,
+    });
+    await act(async () => {
+      await update.current.mutateAsync({ id: 5, status: 'CONTACTED' });
+    });
     await waitFor(() => expect(update.current.isSuccess).toBe(true));
   });
 });

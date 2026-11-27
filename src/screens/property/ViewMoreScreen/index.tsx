@@ -1,15 +1,21 @@
 import React from 'react';
-import { FlatList, StyleSheet, ActivityIndicator, View, Text, TouchableOpacity } from 'react-native';
+import {
+  FlatList,
+  StyleSheet,
+  ActivityIndicator,
+  View,
+  Text,
+  TouchableOpacity,
+} from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
 import { useViewMoreInfiniteQuery } from '@/api/hooks/useDiscovery';
-import { useFavoriteIdsSet, useAddFavoriteMutation, useRemoveFavoriteMutation } from '@/api/hooks/useFavorites';
+import { useListingHearts } from '@/api/hooks/useFavorites';
 import PropertyCard from '@/components/property/PropertyCard';
 import AsyncBoundary from '@/components/common/AsyncBoundary';
 import { colors, typography, spacing } from '@/theme';
 import type { RootState } from '@/store';
-import { isBuyerExperience } from '@/utils/rbac/permissions';
 
 const CATEGORY_LABELS: Record<string, string> = {
   popular: 'Popular Properties',
@@ -21,19 +27,7 @@ const ViewMoreScreen = ({ navigation }: any) => {
   const route = useRoute();
   const { category, city } = route.params as any;
   const { coordinates } = useSelector((state: RootState) => state.location);
-  const isBuyer = useSelector((state: RootState) =>
-    isBuyerExperience(state.auth.user?.roles, state.auth.activeRole)
-  );
-
-  const { ids: favoriteIds, isLoading: idsLoading } = useFavoriteIdsSet(isBuyer);
-  const addFavorite = useAddFavoriteMutation();
-  const removeFavorite = useRemoveFavoriteMutation();
-
-  const toggleFavorite = (id: number) => {
-    if (idsLoading) return;
-    if (favoriteIds.has(id)) removeFavorite.mutate(id);
-    else addFavorite.mutate(id);
-  };
+  const { showHearts, favoriteIds, toggle: toggleFavorite } = useListingHearts();
 
   const {
     data,
@@ -53,7 +47,9 @@ const ViewMoreScreen = ({ navigation }: any) => {
   });
 
   const items = data?.items ?? [];
-  const errorMessage = isError ? (error as any)?.response?.data?.message ?? 'Could not load properties.' : null;
+  const errorMessage = isError
+    ? ((error as any)?.response?.data?.message ?? 'Could not load properties.')
+    : null;
   const title = CATEGORY_LABELS[category] ?? 'Properties';
 
   return (
@@ -66,8 +62,8 @@ const ViewMoreScreen = ({ navigation }: any) => {
               property={item}
               onPress={() => navigation.navigate('PropertyDetail', { id: item.id })}
               style={styles.card}
-              isFavorited={isBuyer ? favoriteIds.has(item.id) : undefined}
-              onFavoriteToggle={isBuyer ? () => toggleFavorite(item.id) : undefined}
+              isFavorited={showHearts ? favoriteIds.has(item.id) : undefined}
+              onFavoriteToggle={showHearts ? () => toggleFavorite(item.id) : undefined}
             />
           )}
           keyExtractor={(item) => item.id.toString()}
@@ -84,7 +80,9 @@ const ViewMoreScreen = ({ navigation }: any) => {
                 <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
                   <Ionicons name="chevron-back" size={18} color={colors.primary} />
                 </TouchableOpacity>
-                <Text style={styles.pageTitle} numberOfLines={1}>{title}</Text>
+                <Text style={styles.pageTitle} numberOfLines={1}>
+                  {title}
+                </Text>
                 {items.length > 0 && (
                   <View style={styles.countBadge}>
                     <Text style={styles.countText}>{items.length}</Text>
@@ -99,7 +97,7 @@ const ViewMoreScreen = ({ navigation }: any) => {
                 <ActivityIndicator color={colors.primary} />
                 <Text style={styles.footerText}>Loading more…</Text>
               </View>
-            ) : null
+            ) : undefined
           }
           ListEmptyComponent={
             <View style={styles.empty}>

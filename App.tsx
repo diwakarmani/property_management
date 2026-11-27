@@ -10,6 +10,16 @@ import { queryClient } from '@/api/queryClient';
 import ErrorBoundary from '@/components/common/ErrorBoundary';
 import GlobalLoader from '@/components/common/GlobalLoader';
 import Toast from 'react-native-toast-message';
+import { setSessionExpiredHandler } from '@/api/client/axiosClient';
+import { sessionExpired } from '@/store/slices/authSlice';
+import { toast } from '@/utils/toast';
+
+// A refused token refresh means the session is over: carry on as a guest (ADR-0010 Am. 3).
+setSessionExpiredHandler(() => {
+  if (!store.getState().auth.isAuthenticated) return;
+  store.dispatch(sessionExpired());
+  toast.info('Your session ended. Sign in again to continue.');
+});
 
 /**
  * Inner App that can use Redux hooks

@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { View, TextInput, StyleSheet } from 'react-native';
 import { colors, typography, spacing } from '@/theme';
+import type { TextInputInstance } from 'react-native';
 
 interface OTPInputProps {
   length?: number;
@@ -9,7 +10,7 @@ interface OTPInputProps {
 
 const OTPInput: React.FC<OTPInputProps> = ({ length = 6, onComplete }) => {
   const [otp, setOtp] = useState<string[]>(Array(length).fill(''));
-  const inputs = useRef<(TextInput | null)[]>([]);
+  const inputs = useRef<(TextInputInstance | null)[]>([]);
 
   const handleChange = (text: string, index: number) => {
     if (!/^\d*$/.test(text)) return;
@@ -40,7 +41,9 @@ const OTPInput: React.FC<OTPInputProps> = ({ length = 6, onComplete }) => {
         .map((_, index) => (
           <TextInput
             key={index}
-            ref={(ref) => { inputs.current[index] = ref; }}
+            ref={(ref) => {
+              inputs.current[index] = ref;
+            }}
             style={styles.input}
             keyboardType="number-pad"
             maxLength={1}
@@ -48,6 +51,8 @@ const OTPInput: React.FC<OTPInputProps> = ({ length = 6, onComplete }) => {
             onChangeText={(text) => handleChange(text, index)}
             onKeyPress={(e) => handleKeyPress(e, index)}
             textAlign="center"
+            testID={`otp-${index}`}
+            accessibilityLabel={`Digit ${index + 1} of ${length}`}
           />
         ))}
     </View>

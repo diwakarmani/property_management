@@ -1,12 +1,10 @@
 export const ROLES = {
   SUPER_ADMIN: 'SUPER_ADMIN',
   REALTOR: 'REALTOR',
-  SELLER: 'SELLER',
   BUYER: 'BUYER',
 } as const;
 
 export const PERMISSIONS = {
-
   MANAGE_SYSTEM: 'manage_system',
   VIEW_PLATFORM_ANALYTICS: 'view_platform_analytics',
   APPROVE_REALTORS: 'approve_realtors',
@@ -25,7 +23,7 @@ export const PERMISSIONS = {
 
 export const ROLE_PERMISSIONS = {
   [ROLES.SUPER_ADMIN]: Object.values(PERMISSIONS).filter(
-    permission => permission !== PERMISSIONS.SAVE_FAVORITES
+    (permission) => permission !== PERMISSIONS.SAVE_FAVORITES,
   ),
 
   [ROLES.REALTOR]: [
@@ -35,28 +33,18 @@ export const ROLE_PERMISSIONS = {
     PERMISSIONS.VIEW_OWN_PERFORMANCE,
   ],
 
-  [ROLES.SELLER]: [
-    PERMISSIONS.VIEW_PROPERTIES,
-    PERMISSIONS.MANAGE_OWN_PROPERTIES,
-  ],
-
-  [ROLES.BUYER]: [
-    PERMISSIONS.VIEW_PROPERTIES,
-    PERMISSIONS.SAVE_FAVORITES,
-  ],
+  [ROLES.BUYER]: [PERMISSIONS.VIEW_PROPERTIES, PERMISSIONS.SAVE_FAVORITES],
 };
 
-const NON_BUYER_APP_ROLES = [
-  ROLES.SUPER_ADMIN,
-  ROLES.REALTOR,
-  ROLES.SELLER,
-];
+// SELLER is retired (ADR-0003): it grants nothing, so it does not take anyone out of the
+// buyer experience.
+const NON_BUYER_APP_ROLES = [ROLES.SUPER_ADMIN, ROLES.REALTOR];
 
-// Bug 11: a dual-role account (e.g. BUYER + SELLER) can hold the BUYER role without the
+// Bug 11: a dual-role account (e.g. BUYER + REALTOR) can hold the BUYER role without the
 // buyer *experience* being active (activeRole !== 'buyer'). Contact/inquiry actions on a
 // property are authorized purely by role membership on the backend (@PreAuthorize
 // hasRole('BUYER') on reveal-contact) — they should not disappear just because the account
-// happens to be browsing in Seller/Realtor mode. Use this for that class of check; use
+// happens to be browsing in agent mode. Use this for that class of check; use
 // isBuyerExperience for UI that should only show in the dedicated buyer app-mode (e.g. Favorites).
 export const hasBuyerRole = (userRoles: string[] | undefined | null): boolean =>
   (userRoles ?? []).includes(ROLES.BUYER);
@@ -80,18 +68,24 @@ export const isBuyerExperience = (
 
   if (activeRole === 'buyer') return true;
 
-  return !roles.some(role => NON_BUYER_APP_ROLES.includes(role as any));
+  return !roles.some((role) => NON_BUYER_APP_ROLES.includes(role as any));
 };
 
-export const hasPermission = (userRoles: string[], permission: string, activeRole?: string | null) => {
+export const hasPermission = (
+  userRoles: string[],
+  permission: string,
+  activeRole?: string | null,
+) => {
   if (permission === PERMISSIONS.SAVE_FAVORITES) {
     return isBuyerExperience(userRoles, activeRole);
   }
-  return userRoles.some(role =>
-    (ROLE_PERMISSIONS[role as keyof typeof ROLE_PERMISSIONS] as readonly string[])?.includes(permission)
+  return userRoles.some((role) =>
+    (ROLE_PERMISSIONS[role as keyof typeof ROLE_PERMISSIONS] as readonly string[])?.includes(
+      permission,
+    ),
   );
 };
 
 export const hasAnyRole = (userRoles: string[], allowedRoles: string[]) => {
-  return userRoles.some(role => allowedRoles.includes(role));
+  return userRoles.some((role) => allowedRoles.includes(role));
 };

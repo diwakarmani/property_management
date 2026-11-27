@@ -6,7 +6,7 @@ export interface PropertyCardDTO {
   city: string;
   locality: string;
   bedrooms: number;
-  furnishedStatus: string;
+  furnishedStatus?: string | null; // nullable column; absent on many listings
   primaryImageUrl: string;
   verified: boolean;
   premium: boolean;

@@ -7,13 +7,14 @@ import { colors, typography, spacing } from '@/theme';
 import type { RootState } from '@/store';
 import { useUnreadCountQuery } from '@/api/hooks/useNotifications';
 
-const LISTING_ROLES = ['SUPER_ADMIN', 'REALTOR', 'SELLER'];
+const LISTING_ROLES = ['SUPER_ADMIN', 'REALTOR'];
 
 const Header = () => {
   const navigation = useNavigation();
   const { selectedCity } = useSelector((state: RootState) => state.location);
   const { user, isAuthenticated } = useSelector((state: RootState) => state.auth);
-  const { data: unreadCount = 0, refetch: refetchUnreadCount } = useUnreadCountQuery(isAuthenticated);
+  const { data: unreadCount = 0, refetch: refetchUnreadCount } =
+    useUnreadCountQuery(isAuthenticated);
 
   const isListingRole = user?.roles?.some((r: string) => LISTING_ROLES.includes(r)) ?? false;
   const openNotifications = () => {
@@ -23,7 +24,6 @@ const Header = () => {
 
   return (
     <View style={styles.container}>
-
       {isListingRole ? (
         <View style={styles.brand}>
           <View style={styles.brandIcon}>
@@ -48,27 +48,32 @@ const Header = () => {
       )}
 
       <View style={styles.actions}>
-        <TouchableOpacity
-          style={styles.actionWrap}
-          onPress={openNotifications}
-          accessibilityRole="button"
-          accessibilityLabel="Notifications"
-        >
-          <View style={styles.actionBtn}>
-            <Ionicons name="notifications-outline" size={20} color={colors.text} />
-            {unreadCount > 0 && (
-              <View style={styles.unreadBadge}>
-                <Text style={styles.unreadBadgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
-              </View>
-            )}
-          </View>
-        </TouchableOpacity>
+        {/* Guests have no notifications (ADR-0010 Am. 3). */}
+        {isAuthenticated && (
+          <TouchableOpacity
+            style={styles.actionWrap}
+            onPress={openNotifications}
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+          >
+            <View style={styles.actionBtn}>
+              <Ionicons name="notifications-outline" size={20} color={colors.text} />
+              {unreadCount > 0 && (
+                <View style={styles.unreadBadge}>
+                  <Text style={styles.unreadBadgeText}>
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </Text>
+                </View>
+              )}
+            </View>
+          </TouchableOpacity>
+        )}
 
         <TouchableOpacity
           style={styles.actionWrap}
           onPress={() => (navigation as any).navigate('Profile', { screen: 'ProfileMain' })}
           accessibilityRole="button"
-          accessibilityLabel="Profile"
+          accessibilityLabel={isAuthenticated ? 'Profile' : 'Sign in or create an account'}
         >
           <View style={styles.avatarBtn}>
             <Ionicons name="person" size={16} color={colors.white} />

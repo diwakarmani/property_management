@@ -1,4 +1,5 @@
-export type RoleKey = 'admin' | 'realtor' | 'seller' | 'buyer';
+// SELLER is retired (ADR-0003): it has no app of its own.
+export type RoleKey = 'admin' | 'realtor' | 'buyer';
 
 export interface RoleMeta {
   key: RoleKey;
@@ -20,19 +21,11 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
   },
   realtor: {
     key: 'realtor',
-    label: 'Realtor',
+    label: 'Agent',
     description: 'Create and manage property listings for clients',
     icon: 'briefcase',
     color: '#2980B9',
     requiredRole: 'REALTOR',
-  },
-  seller: {
-    key: 'seller',
-    label: 'Seller',
-    description: 'List and manage your own properties',
-    icon: 'home',
-    color: '#27AE60',
-    requiredRole: 'SELLER',
   },
   buyer: {
     key: 'buyer',
@@ -44,18 +37,11 @@ export const ROLE_META: Record<RoleKey, RoleMeta> = {
   },
 };
 
-const PRIORITY: RoleKey[] = ['admin', 'realtor', 'seller', 'buyer'];
-
-const BACKEND_TO_KEY: Record<string, RoleKey> = {
-  SUPER_ADMIN: 'admin',
-  REALTOR:     'realtor',
-  SELLER:      'seller',
-  BUYER:       'buyer',
-};
+const PRIORITY: RoleKey[] = ['admin', 'realtor', 'buyer'];
 
 export const getAvailableRoles = (roles: string[] | undefined | null): RoleKey[] => {
   const r = roles ?? [];
-  return PRIORITY.filter(key => r.includes(ROLE_META[key].requiredRole));
+  return PRIORITY.filter((key) => r.includes(ROLE_META[key].requiredRole));
 };
 
 export const pickRoleKey = (roles: string[] | undefined | null): RoleKey => {
@@ -63,7 +49,10 @@ export const pickRoleKey = (roles: string[] | undefined | null): RoleKey => {
   return available[0] ?? 'buyer';
 };
 
-export const isRoleValid = (role: string | null, userRoles: string[] | undefined | null): role is RoleKey => {
+export const isRoleValid = (
+  role: string | null,
+  userRoles: string[] | undefined | null,
+): role is RoleKey => {
   if (!role) return false;
   const available = getAvailableRoles(userRoles);
   return available.includes(role as RoleKey);

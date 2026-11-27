@@ -24,6 +24,8 @@ import type { AppDispatch } from '@/store';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { ProfileStackParamList } from '@/navigation/types';
+import type { TextInputInstance } from 'react-native';
+import { useSheetBottomPadding } from '@/hooks/useSheetBottomPadding';
 
 type Props = {
   navigation: NativeStackNavigationProp<ProfileStackParamList, 'ChangeContact'>;
@@ -31,19 +33,20 @@ type Props = {
 };
 
 const COUNTRY_CODES = [
-  { code: '+1',   flag: '🇺🇸', label: 'USA / Canada' },
-  { code: '+44',  flag: '🇬🇧', label: 'United Kingdom' },
-  { code: '+61',  flag: '🇦🇺', label: 'Australia' },
-  { code: '+91',  flag: '🇮🇳', label: 'India' },
+  { code: '+1', flag: '🇺🇸', label: 'USA / Canada' },
+  { code: '+44', flag: '🇬🇧', label: 'United Kingdom' },
+  { code: '+61', flag: '🇦🇺', label: 'Australia' },
+  { code: '+91', flag: '🇮🇳', label: 'India' },
   { code: '+971', flag: '🇦🇪', label: 'UAE' },
-  { code: '+65',  flag: '🇸🇬', label: 'Singapore' },
-  { code: '+49',  flag: '🇩🇪', label: 'Germany' },
-  { code: '+33',  flag: '🇫🇷', label: 'France' },
+  { code: '+65', flag: '🇸🇬', label: 'Singapore' },
+  { code: '+49', flag: '🇩🇪', label: 'Germany' },
+  { code: '+33', flag: '🇫🇷', label: 'France' },
 ];
 
 const OTP_LENGTH = 6;
 
 const ChangeContactScreen: React.FC<Props> = ({ navigation, route }) => {
+  const sheetPad = useSheetBottomPadding(36);
   const { contactType } = route.params;
   const isPhone = contactType === 'phone';
   const dispatch = useDispatch<AppDispatch>();
@@ -60,7 +63,7 @@ const ChangeContactScreen: React.FC<Props> = ({ navigation, route }) => {
   const [step, setStep] = useState<'input' | 'verify'>('input');
   const [confirmedContact, setConfirmedContact] = useState('');
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
-  const otpRefs = useRef<(TextInput | null)[]>([]);
+  const otpRefs = useRef<(TextInputInstance | null)[]>([]);
 
   // Loading
   const [sending, setSending] = useState(false);
@@ -127,7 +130,7 @@ const ChangeContactScreen: React.FC<Props> = ({ navigation, route }) => {
     if (digit && index < OTP_LENGTH - 1) {
       otpRefs.current[index + 1]?.focus();
     }
-    if (next.every(d => d !== '')) {
+    if (next.every((d) => d !== '')) {
       handleVerify(next.join(''));
     }
   };
@@ -138,39 +141,42 @@ const ChangeContactScreen: React.FC<Props> = ({ navigation, route }) => {
     }
   };
 
-  const handleVerify = useCallback(async (code: string) => {
-    if (code.length < OTP_LENGTH) {
-      Alert.alert('Incomplete', 'Please enter all 6 digits of the OTP.');
-      return;
-    }
-    if (isVerifyingRef.current) return;
-    isVerifyingRef.current = true;
-    setVerifying(true);
-    try {
-      if (isPhone) {
-        await UserService.verifyPhoneChange(confirmedContact, code);
-      } else {
-        await UserService.verifyEmailChange(confirmedContact, code);
+  const handleVerify = useCallback(
+    async (code: string) => {
+      if (code.length < OTP_LENGTH) {
+        Alert.alert('Incomplete', 'Please enter all 6 digits of the OTP.');
+        return;
       }
-      // Refresh the full user profile so ProfileScreen shows new contact immediately
-      await dispatch(fetchUser());
-      Alert.alert(
-        'Success',
-        isPhone
-          ? 'Your phone number has been updated successfully.'
-          : 'Your email address has been updated successfully.',
-        [{ text: 'Done', onPress: () => navigation.goBack() }]
-      );
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || 'Incorrect OTP. Please try again.';
-      Alert.alert('Verification Failed', msg);
-      setOtp(['', '', '', '', '', '']);
-      otpRefs.current[0]?.focus();
-    } finally {
-      isVerifyingRef.current = false;
-      setVerifying(false);
-    }
-  }, [confirmedContact, isPhone, dispatch, navigation]);
+      if (isVerifyingRef.current) return;
+      isVerifyingRef.current = true;
+      setVerifying(true);
+      try {
+        if (isPhone) {
+          await UserService.verifyPhoneChange(confirmedContact, code);
+        } else {
+          await UserService.verifyEmailChange(confirmedContact, code);
+        }
+        // Refresh the full user profile so ProfileScreen shows new contact immediately
+        await dispatch(fetchUser());
+        Alert.alert(
+          'Success',
+          isPhone
+            ? 'Your phone number has been updated successfully.'
+            : 'Your email address has been updated successfully.',
+          [{ text: 'Done', onPress: () => navigation.goBack() }],
+        );
+      } catch (err: any) {
+        const msg = err?.response?.data?.message || 'Incorrect OTP. Please try again.';
+        Alert.alert('Verification Failed', msg);
+        setOtp(['', '', '', '', '', '']);
+        otpRefs.current[0]?.focus();
+      } finally {
+        isVerifyingRef.current = false;
+        setVerifying(false);
+      }
+    },
+    [confirmedContact, isPhone, dispatch, navigation],
+  );
 
   const handleResend = async () => {
     setOtp(['', '', '', '', '', '']);
@@ -201,7 +207,7 @@ const ChangeContactScreen: React.FC<Props> = ({ navigation, route }) => {
           activeOpacity={0.7}
         >
           <Text style={phoneStyles.codeText}>
-            {COUNTRY_CODES.find(c => c.code === countryCode)?.flag ?? '🇺🇸'} {countryCode}
+            {COUNTRY_CODES.find((c) => c.code === countryCode)?.flag ?? '🇺🇸'} {countryCode}
           </Text>
           <Ionicons name="chevron-down" size={12} color={colors.textSecondary} />
         </TouchableOpacity>
@@ -211,7 +217,10 @@ const ChangeContactScreen: React.FC<Props> = ({ navigation, route }) => {
           placeholder="Enter local number"
           placeholderTextColor={colors.textLight}
           value={localPhone}
-          onChangeText={(t) => { setLocalPhone(t); setPhoneError(''); }}
+          onChangeText={(t) => {
+            setLocalPhone(t);
+            setPhoneError('');
+          }}
           keyboardType="phone-pad"
         />
       </View>
@@ -224,10 +233,12 @@ const ChangeContactScreen: React.FC<Props> = ({ navigation, route }) => {
       {otp.map((digit, i) => (
         <TextInput
           key={i}
-          ref={ref => { otpRefs.current[i] = ref; }}
+          ref={(ref) => {
+            otpRefs.current[i] = ref;
+          }}
           style={[styles.otpBox, digit ? styles.otpBoxFilled : null]}
           value={digit}
-          onChangeText={text => handleOtpChange(text, i)}
+          onChangeText={(text) => handleOtpChange(text, i)}
           onKeyPress={({ nativeEvent }) => handleOtpKeyPress(nativeEvent.key, i)}
           keyboardType="number-pad"
           maxLength={1}
@@ -260,9 +271,7 @@ const ChangeContactScreen: React.FC<Props> = ({ navigation, route }) => {
           />
         </View>
         <Text style={styles.heroTitle}>
-          {step === 'input'
-            ? `Change ${isPhone ? 'Phone' : 'Email'}`
-            : 'Verify Code'}
+          {step === 'input' ? `Change ${isPhone ? 'Phone' : 'Email'}` : 'Verify Code'}
         </Text>
         <Text style={styles.heroSubtitle}>
           {step === 'input'
@@ -283,8 +292,8 @@ const ChangeContactScreen: React.FC<Props> = ({ navigation, route }) => {
               <View style={styles.securityNote}>
                 <Ionicons name="shield-checkmark-outline" size={16} color={colors.primary} />
                 <Text style={styles.securityText}>
-                  We'll send a one-time code to verify you own this{' '}
-                  {isPhone ? 'number' : 'address'}.
+                  We'll send a one-time code to verify you own this {isPhone ? 'number' : 'address'}
+                  .
                 </Text>
               </View>
 
@@ -295,7 +304,10 @@ const ChangeContactScreen: React.FC<Props> = ({ navigation, route }) => {
                   label="New Email Address"
                   placeholder="Enter new email address"
                   value={email}
-                  onChangeText={(t) => { setEmail(t); setEmailError(''); }}
+                  onChangeText={(t) => {
+                    setEmail(t);
+                    setEmailError('');
+                  }}
                   error={emailError}
                   keyboardType="email-address"
                   autoCapitalize="none"
@@ -351,7 +363,10 @@ const ChangeContactScreen: React.FC<Props> = ({ navigation, route }) => {
               )}
 
               <TouchableOpacity
-                style={[styles.primaryBtn, (verifying || otp.join('').length < OTP_LENGTH) && styles.primaryBtnDisabled]}
+                style={[
+                  styles.primaryBtn,
+                  (verifying || otp.join('').length < OTP_LENGTH) && styles.primaryBtnDisabled,
+                ]}
                 onPress={() => handleVerify(otp.join(''))}
                 disabled={verifying || otp.join('').length < OTP_LENGTH}
                 activeOpacity={0.85}
@@ -377,7 +392,10 @@ const ChangeContactScreen: React.FC<Props> = ({ navigation, route }) => {
 
               <TouchableOpacity
                 style={styles.backRow}
-                onPress={() => { setStep('input'); setOtp(['', '', '', '', '', '']); }}
+                onPress={() => {
+                  setStep('input');
+                  setOtp(['', '', '', '', '', '']);
+                }}
                 activeOpacity={0.7}
               >
                 <Ionicons name="arrow-back-outline" size={16} color={colors.textSecondary} />
@@ -400,21 +418,24 @@ const ChangeContactScreen: React.FC<Props> = ({ navigation, route }) => {
           activeOpacity={1}
           onPress={() => setCodePickerVisible(false)}
         >
-          <View style={phoneStyles.pickerSheet}>
+          <View style={[phoneStyles.pickerSheet, sheetPad]}>
             <Text style={phoneStyles.pickerTitle}>Select Country Code</Text>
             <FlatList
               data={COUNTRY_CODES}
-              keyExtractor={item => item.code}
+              keyExtractor={(item) => item.code}
               renderItem={({ item }) => (
                 <TouchableOpacity
                   style={[
                     phoneStyles.codeOption,
                     item.code === countryCode && phoneStyles.codeOptionSelected,
                   ]}
-                  onPress={() => { setCountryCode(item.code); setCodePickerVisible(false); }}
+                  onPress={() => {
+                    setCountryCode(item.code);
+                    setCodePickerVisible(false);
+                  }}
                 >
                   <Text style={phoneStyles.codeOptionText}>
-                    {item.flag}  {item.code}  {item.label}
+                    {item.flag} {item.code} {item.label}
                   </Text>
                   {item.code === countryCode && (
                     <Ionicons name="checkmark" size={16} color={colors.primary} />

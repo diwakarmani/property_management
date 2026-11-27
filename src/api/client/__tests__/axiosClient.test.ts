@@ -1,7 +1,7 @@
 import axios from 'axios';
 import MockAdapter from 'axios-mock-adapter';
-import axiosClient from '../axiosClient';
-import { saveTokens, getAccessToken, getRefreshToken } from '@/utils/helpers/storage';
+import axiosClient, { setSessionExpiredHandler } from '../axiosClient';
+import { saveTokens, getAccessToken, getRefreshToken, clearTokens } from '@/utils/helpers/storage';
 
 describe('axiosClient', () => {
   let mock: MockAdapter;
@@ -48,12 +48,54 @@ describe('axiosClient', () => {
     await saveTokens('expired-access', 'stale-refresh');
 
     mock.onGet('/api/users/me').reply(401, { message: 'expired', status: 401 });
-    globalAxiosMock.onPost(/\/api\/auth\/refresh-token$/).reply(401, { message: 'invalid refresh', status: 401 });
+    globalAxiosMock
+      .onPost(/\/api\/auth\/refresh-token$/)
+      .reply(401, { message: 'invalid refresh', status: 401 });
 
     await expect(axiosClient.get('/api/users/me')).rejects.toBeDefined();
 
     expect(await getAccessToken()).toBeNull();
     expect(await getRefreshToken()).toBeNull();
+  });
+
+  it('tells the app the session ended when the refresh is refused (drop to guest)', async () => {
+    const onExpired = jest.fn();
+    setSessionExpiredHandler(onExpired);
+    await saveTokens('expired-access', 'stale-refresh');
+    mock.onGet('/api/users/me').reply(401, { message: 'expired', status: 401 });
+    globalAxiosMock.onPost(/\/api\/auth\/refresh-token$/).reply(400, { message: 'invalid' });
+
+    await expect(axiosClient.get('/api/users/me')).rejects.toBeDefined();
+
+    expect(onExpired).toHaveBeenCalledTimes(1);
+    setSessionExpiredHandler(null);
+  });
+
+  it('keeps the session when the refresh call hits an outage (5xx)', async () => {
+    const onExpired = jest.fn();
+    setSessionExpiredHandler(onExpired);
+    await saveTokens('expired-access', 'kept-refresh');
+    mock.onGet('/api/users/me').reply(401, { message: 'expired', status: 401 });
+    globalAxiosMock.onPost(/\/api\/auth\/refresh-token$/).reply(503, {});
+
+    await expect(axiosClient.get('/api/users/me')).rejects.toBeDefined();
+
+    expect(onExpired).not.toHaveBeenCalled();
+    expect(await getRefreshToken()).toBe('kept-refresh');
+    setSessionExpiredHandler(null);
+  });
+
+  it('does not report an ended session for a guest (no tokens) hitting a signed-in route', async () => {
+    const onExpired = jest.fn();
+    setSessionExpiredHandler(onExpired);
+    await clearTokens();
+    mock.onGet('/api/favorites').reply(401, { message: 'unauthorized' });
+
+    await expect(axiosClient.get('/api/favorites')).rejects.toBeDefined();
+
+    expect(onExpired).not.toHaveBeenCalled();
+    expect(globalAxiosMock.history.post.length).toBe(0);
+    setSessionExpiredHandler(null);
   });
 
   it('does not attempt a refresh when the failing call is itself an auth endpoint', async () => {
@@ -62,7 +104,7 @@ describe('axiosClient', () => {
     mock.onPost('/api/auth/login-with-identifier').reply(401, { message: 'bad creds' });
 
     await expect(
-      axiosClient.post('/api/auth/login-with-identifier', { identifier: 'x', password: 'y' })
+      axiosClient.post('/api/auth/login-with-identifier', { identifier: 'x', password: 'y' }),
     ).rejects.toBeDefined();
 
     expect(globalAxiosMock.history.post.length).toBe(0);

@@ -23,7 +23,7 @@ export const BIOMETRIC_LABEL: Record<BiometricType, string> = {
   touchId: 'Touch ID',
   fingerprint: 'Fingerprint',
   faceUnlock: 'Face Unlock',
-  none: 'Biometric unlock',
+  none: 'Biometric Unlock',
 };
 
 export const BIOMETRIC_ICON: Record<BiometricType, string> = {
@@ -65,12 +65,23 @@ export const getSupportedTypes = async (): Promise<BiometricType[]> => {
   return result;
 };
 
-// Generic copy that never hides a second method when a device has more than
-// one (only reachable on Android — see getSupportedTypes above).
-export const formatBiometricLabel = (types: BiometricType[]): string => {
-  if (types.length === 0) return BIOMETRIC_LABEL.none;
-  return types.map((t) => BIOMETRIC_LABEL[t]).join(' or ');
+// With more than one sensor, Android's system prompt decides which ones an app may use, and the
+// app cannot ask it: many phones keep face unlock for the lock screen only. So name a sensor only
+// when it is the only one (ADR-0018).
+export const formatBiometricLabel = (types: BiometricType[]): string =>
+  types.length === 1 ? BIOMETRIC_LABEL[types[0]] : BIOMETRIC_LABEL.none;
+
+/** "Face ID Unlock", but never "Face Unlock Unlock". */
+export const biometricToggleLabel = (types: BiometricType[]): string => {
+  const label = formatBiometricLabel(types);
+  return /unlock$/i.test(label) ? label : `${label} Unlock`;
 };
+
+/** What to say when the phone has a face sensor the system may not let apps use. */
+export const biometricHint = (types: BiometricType[]): string | null =>
+  types.length > 1 && types.includes('faceUnlock')
+    ? 'Use your fingerprint, or face unlock if your phone allows apps to use it. Many phones keep face unlock for the lock screen only.'
+    : null;
 
 export const authenticate = async (reason: string): Promise<BiometricAuthResult> => {
   const result = await LocalAuthentication.authenticateAsync({
@@ -89,7 +100,7 @@ export const authenticate = async (reason: string): Promise<BiometricAuthResult>
 const SILENT_ERROR_CODES = new Set(['user_cancel', 'app_cancel', 'system_cancel', 'user_fallback']);
 
 const FRIENDLY_ERROR_MESSAGES: Record<string, string> = {
-  authentication_failed: "Face wasn't recognized. Please try again.",
+  authentication_failed: 'Not recognized. Please try again.',
   lockout: 'Too many attempts. Use your device passcode to continue.',
   not_available: 'Biometric unlock is not available right now.',
   not_enrolled: 'No biometrics are set up on this device.',

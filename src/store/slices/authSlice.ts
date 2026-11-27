@@ -1,12 +1,25 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import { AuthService } from '@/api/services/auth.service';
 import {
-  saveTokens, clearTokens, getAccessToken, saveActiveRole, getActiveRole, clearActiveRole, remove,
-  getBiometricEnabled, setBiometricEnabled, getBiometricPromptShown, setBiometricPromptShown, clearBiometricPreference,
+  saveTokens,
+  clearTokens,
+  getAccessToken,
+  saveActiveRole,
+  getActiveRole,
+  clearActiveRole,
+  getBiometricPreference,
+  setBiometricPreference,
+  migrateLegacyBiometricPreference,
+  type BiometricPreference,
 } from '@/utils/helpers/storage';
 import { queryClient } from '@/api/queryClient';
-import type { LoginRequest, RegisterRequest, OtpSendRequest, OtpVerifyRequest } from '@/api/types/auth.types';
-import { getAvailableRoles, pickRoleKey, isRoleValid, type RoleKey } from '@/utils/roleUtils';
+import type {
+  LoginRequest,
+  RegisterRequest,
+  OtpSendRequest,
+  OtpVerifyRequest,
+} from '@/api/types/auth.types';
+import { getAvailableRoles, isRoleValid, type RoleKey } from '@/utils/roleUtils';
 import * as biometricService from '@/utils/biometric/biometricService';
 import type { BiometricType } from '@/utils/biometric/biometricService';
 
@@ -41,9 +54,9 @@ interface AuthState {
 
   // Biometric unlock — a local device gate in front of an already-authenticated
   // session. `biometricSupported`/`biometricTypes` are device facts (hardware +
-  // enrollment); `biometricEnabled`/`biometricPromptShown` are per-account
-  // preferences that get wiped on logout so a different user on the same
-  // device never inherits them. `locked` is intentionally never persisted —
+  // enrollment); `biometricEnabled`/`biometricPromptShown` come from the signed-in
+  // account's stored answer (ADR-0018). While unknown, `biometricPromptShown` is
+  // true, so nobody is asked on a guess. `locked` is intentionally never persisted —
   // it's recomputed from `biometricEnabled` every time `bootstrapSession` runs.
   //
   // `biometricTypes` is a list, not a single value: on iOS it can only ever
@@ -57,7 +70,15 @@ interface AuthState {
   biometricPromptShown: boolean;
   locked: boolean;
   biometricError: string | null;
+
+  pendingAction: PendingAction | null;
 }
+
+// Something a guest asked for that needs an account; runs once after sign-in (ADR-0010 Am. 3).
+export type PendingAction =
+  | { type: 'favorite'; propertyId: number }
+  | { type: 'navigate'; route: string; params?: Record<string, unknown> }
+  | { type: 'applyAsAgent' };
 
 const initialState: AuthState = {
   user: null,
@@ -73,9 +94,27 @@ const initialState: AuthState = {
   biometricSupported: null,
   biometricTypes: [],
   biometricEnabled: false,
-  biometricPromptShown: false,
+  biometricPromptShown: true,
   locked: false,
   biometricError: null,
+  pendingAction: null,
+};
+
+type StoredBiometric = BiometricPreference | null | undefined;
+
+/** `undefined` means it could not be read; that counts as answered. */
+const readBiometric = async (userId: number | undefined): Promise<StoredBiometric> => {
+  if (userId == null) return undefined;
+  try {
+    return await getBiometricPreference(userId);
+  } catch {
+    return undefined;
+  }
+};
+
+const applyBiometric = (state: AuthState, stored: StoredBiometric) => {
+  state.biometricEnabled = stored === 'on';
+  state.biometricPromptShown = stored !== null;
 };
 
 const toUser = (payload: any): User => {
@@ -115,24 +154,22 @@ export const login = createAsyncThunk(
       const response = await AuthService.login(data);
       const authData = response.data.data;
       await saveTokens(authData.accessToken, authData.refreshToken);
-      return authData;
+      return { ...authData, biometric: await readBiometric(authData.id) };
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.message || 'Login failed');
     }
-  }
+  },
 );
 
-export const fetchUser = createAsyncThunk(
-  'auth/fetchUser',
-  async (_, { rejectWithValue }) => {
-    try {
-      const response = await AuthService.getCurrentUser();
-      return response.data.data;
-    } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to fetch user');
-    }
+export const fetchUser = createAsyncThunk('auth/fetchUser', async (_, { rejectWithValue }) => {
+  try {
+    const response = await AuthService.getCurrentUser();
+    const user = response.data.data;
+    return { ...user, biometric: await readBiometric(user?.id) };
+  } catch (error: any) {
+    return rejectWithValue(error.response?.data?.message || 'Failed to fetch user');
   }
-);
+});
 
 export const bootstrapSession = createAsyncThunk(
   'auth/bootstrap',
@@ -142,15 +179,21 @@ export const bootstrapSession = createAsyncThunk(
 
     const delays = [0, 2000, 4000, 8000, 16000];
     for (let attempt = 0; attempt < delays.length; attempt++) {
-      if (delays[attempt] > 0) await new Promise(r => setTimeout(r, delays[attempt]));
+      if (delays[attempt] > 0) await new Promise((r) => setTimeout(r, delays[attempt]));
       try {
         const response = await AuthService.getCurrentUser();
         const storedRole = await getActiveRole();
         // Read inline (not via a separately-dispatched loadBiometricState) so
         // `locked` can be computed deterministically in the same reducer that
         // sets `isAuthenticated`, with no race between two concurrent thunks.
-        const biometricEnabled = await getBiometricEnabled();
-        return { authenticated: true as const, user: response.data.data, storedRole, biometricEnabled };
+        const userId: number | undefined = response.data.data?.id;
+        if (userId != null) await migrateLegacyBiometricPreference(userId).catch(() => {});
+        return {
+          authenticated: true as const,
+          user: response.data.data,
+          storedRole,
+          biometric: await readBiometric(userId),
+        };
       } catch (error: any) {
         const status = error?.response?.status;
         const tokenStillPresent = await getAccessToken();
@@ -162,7 +205,7 @@ export const bootstrapSession = createAsyncThunk(
       }
     }
     return rejectWithValue('bootstrap-failed');
-  }
+  },
 );
 
 export const register = createAsyncThunk(
@@ -178,7 +221,7 @@ export const register = createAsyncThunk(
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.message || 'Registration failed');
     }
-  }
+  },
 );
 
 export const sendOtp = createAsyncThunk(
@@ -190,7 +233,7 @@ export const sendOtp = createAsyncThunk(
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.message || 'Failed to send OTP');
     }
-  }
+  },
 );
 
 export const verifyOtp = createAsyncThunk(
@@ -200,80 +243,70 @@ export const verifyOtp = createAsyncThunk(
       const response = await AuthService.verifyOtp(data);
       const authData = response.data.data;
       await saveTokens(authData.accessToken, authData.refreshToken);
-      return authData;
+      return { ...authData, biometric: await readBiometric(authData.id) };
     } catch (error: any) {
       return rejectWithValue(error.response?.data?.message || 'OTP verification failed');
     }
-  }
+  },
 );
 
-export const selectRole = createAsyncThunk(
-  'auth/selectRole',
-  async (role: RoleKey) => {
-    await saveActiveRole(role);
-    return role;
-  }
-);
+export const selectRole = createAsyncThunk('auth/selectRole', async (role: RoleKey) => {
+  await saveActiveRole(role);
+  return role;
+});
 
-export const clearActiveRoleAndReselect = createAsyncThunk(
-  'auth/clearActiveRole',
-  async () => {
-    await clearActiveRole();
-  }
-);
+export const clearActiveRoleAndReselect = createAsyncThunk('auth/clearActiveRole', async () => {
+  await clearActiveRole();
+});
 
 // Device-capability probe, independent of auth state — dispatched once at boot
 // alongside bootstrapSession. Never touches `locked` (bootstrapSession alone
 // owns that, see above) so the two thunks can't race each other.
-export const loadBiometricState = createAsyncThunk(
-  'auth/loadBiometricState',
-  async () => {
-    const [hardwareOk, enrolled, biometricTypes, promptShown] = await Promise.all([
-      biometricService.isHardwareAvailable(),
-      biometricService.isEnrolled(),
-      biometricService.getSupportedTypes(),
-      getBiometricPromptShown(),
-    ]);
-    return {
-      biometricSupported: hardwareOk && enrolled,
-      biometricTypes,
-      biometricPromptShown: promptShown,
-    };
-  }
-);
+export const loadBiometricState = createAsyncThunk('auth/loadBiometricState', async () => {
+  const [hardwareOk, enrolled, biometricTypes] = await Promise.all([
+    biometricService.isHardwareAvailable(),
+    biometricService.isEnrolled(),
+    biometricService.getSupportedTypes(),
+  ]);
+  return { biometricSupported: hardwareOk && enrolled, biometricTypes };
+});
 
-// Requires one real successful scan before the preference is persisted — never
-// flips the flag from a bare button tap.
+const rememberBiometric = async (state: unknown, value: BiometricPreference): Promise<void> => {
+  const userId = (state as { auth: AuthState }).auth.user?.id;
+  if (userId != null) await setBiometricPreference(userId, value);
+};
+
+// Requires one real successful scan before 'on' is stored — never flips the
+// preference from a bare button tap. A cancelled or failed scan is an answer too.
 export const enableBiometric = createAsyncThunk(
   'auth/enableBiometric',
-  async (_, { rejectWithValue }) => {
-    const result = await biometricService.authenticate('Enable biometric unlock for PropertyApp');
-    await setBiometricPromptShown(true);
+  async (_, { getState, rejectWithValue }) => {
+    const result = await biometricService.authenticate('Turn on app lock for PropertyApp');
+    await rememberBiometric(getState(), result.success ? 'on' : 'off');
     if (!result.success) {
       return rejectWithValue(result.error || 'Authentication failed');
     }
-    await setBiometricEnabled(true);
     return true;
-  }
+  },
 );
 
 export const declineBiometricPrompt = createAsyncThunk(
   'auth/declineBiometricPrompt',
-  async () => {
-    await setBiometricPromptShown(true);
-  }
+  async (_, { getState }) => {
+    await rememberBiometric(getState(), 'off');
+  },
 );
 
 export const disableBiometric = createAsyncThunk(
   'auth/disableBiometric',
-  async () => {
-    await setBiometricEnabled(false);
-  }
+  async (_, { getState }) => {
+    await rememberBiometric(getState(), 'off');
+  },
 );
 
 export const unlockWithBiometrics = createAsyncThunk(
   'auth/unlockWithBiometrics',
-  async (_, { rejectWithValue }) => {
+  async (_, { getState, rejectWithValue }) => {
     const [hardwareOk, enrolled] = await Promise.all([
       biometricService.isHardwareAvailable(),
       biometricService.isEnrolled(),
@@ -282,7 +315,7 @@ export const unlockWithBiometrics = createAsyncThunk(
       // Fail-open: biometrics were turned off at the OS level after being
       // enabled in-app. There's no in-app fallback credential, so unlock
       // rather than trap the user, and stop offering biometrics on this device.
-      await setBiometricEnabled(false);
+      await rememberBiometric(getState(), 'off');
       return { autoDisabled: true };
     }
     const result = await biometricService.authenticate('Unlock PropertyApp');
@@ -290,17 +323,16 @@ export const unlockWithBiometrics = createAsyncThunk(
       return rejectWithValue(result.error || 'Authentication failed');
     }
     return { autoDisabled: false };
-  }
+  },
 );
 
 export const logout = createAsyncThunk('auth/logout', async () => {
   await clearTokens();
   await clearActiveRole();
-  await clearBiometricPreference();
-  // Bug 14: `selectedLocation` is a single, non-user-scoped key. Without clearing it here, a
-  // previous account's confirmed location silently carries over to the next login on this
-  // device, making the buyer location-selection gate never show for that new session.
-  await remove('selectedLocation');
+  // The biometric answer is kept: it guards a stored session only, and asking again at every
+  // sign-in was a reported bug (ADR-0018).
+  // The chosen city is kept: signing out leaves a guest in the same city (ADR-0010 Am. 3,
+  // replaces the Bug 14 clearing).
   queryClient.clear();
 });
 
@@ -308,9 +340,30 @@ const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    clearError: (state) => { state.error = null; },
-    resetOtpState: (state) => { state.otpSent = false; state.otpIdentifier = null; },
+    clearError: (state) => {
+      state.error = null;
+    },
+    resetOtpState: (state) => {
+      state.otpSent = false;
+      state.otpIdentifier = null;
+    },
     // Merge updated contact fields (phone/email) into state without a full fetch round-trip
+    setPendingAction: (state, action: PayloadAction<PendingAction | null>) => {
+      state.pendingAction = action.payload;
+    },
+    clearPendingAction: (state) => {
+      state.pendingAction = null;
+    },
+    // The API client could not refresh the session (tokens already cleared): drop to guest.
+    sessionExpired: (state) => {
+      state.user = null;
+      state.isAuthenticated = false;
+      state.activeRole = null;
+      state.locked = false;
+      state.biometricEnabled = false;
+      state.biometricPromptShown = true;
+      state.pendingAction = null;
+    },
     patchUser: (state, action: PayloadAction<Partial<User>>) => {
       if (state.user) {
         state.user = { ...state.user, ...action.payload };
@@ -323,6 +376,8 @@ const authSlice = createSlice({
       .addCase(bootstrapSession.pending, (state) => {
         state.loading = true;
         state.bootstrapFailed = false;
+        // A retry from the Boot screen shows the spinner again, not the app as a guest.
+        state.bootstrapped = false;
       })
       .addCase(bootstrapSession.fulfilled, (state, action) => {
         state.loading = false;
@@ -339,7 +394,7 @@ const authSlice = createSlice({
             state.activeRole = resolveActiveRole(state.user?.roles ?? []);
           }
 
-          state.biometricEnabled = action.payload.biometricEnabled ?? false;
+          applyBiometric(state, action.payload.biometric);
           state.locked = state.biometricEnabled;
         } else {
           state.user = null;
@@ -357,10 +412,14 @@ const authSlice = createSlice({
         state.locked = false;
       })
 
-      .addCase(fetchUser.pending, (state) => { state.loading = true; state.error = null; })
+      .addCase(fetchUser.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
       .addCase(fetchUser.fulfilled, (state, action) => {
         state.loading = false;
         state.user = toUser(action.payload);
+        applyBiometric(state, (action.payload as { biometric?: StoredBiometric }).biometric);
         state.isAuthenticated = true;
       })
       .addCase(fetchUser.rejected, (state, action) => {
@@ -368,11 +427,15 @@ const authSlice = createSlice({
         state.error = action.payload as string;
       })
 
-      .addCase(login.pending, (state) => { state.loading = true; state.error = null; })
+      .addCase(login.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
       .addCase(login.fulfilled, (state, action) => {
         state.loading = false;
         state.isAuthenticated = true;
         state.user = toUser(action.payload);
+        applyBiometric(state, (action.payload as { biometric?: StoredBiometric }).biometric);
         state.activeRole = resolveActiveRole(state.user?.roles ?? []);
       })
       .addCase(login.rejected, (state, action) => {
@@ -380,14 +443,22 @@ const authSlice = createSlice({
         state.error = action.payload as string;
       })
 
-      .addCase(register.pending, (state) => { state.loading = true; state.error = null; })
-      .addCase(register.fulfilled, (state) => { state.loading = false; })
+      .addCase(register.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(register.fulfilled, (state) => {
+        state.loading = false;
+      })
       .addCase(register.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
       })
 
-      .addCase(sendOtp.pending, (state) => { state.loading = true; state.error = null; })
+      .addCase(sendOtp.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
       .addCase(sendOtp.fulfilled, (state, action) => {
         state.loading = false;
         state.otpSent = true;
@@ -398,11 +469,15 @@ const authSlice = createSlice({
         state.error = action.payload as string;
       })
 
-      .addCase(verifyOtp.pending, (state) => { state.loading = true; state.error = null; })
+      .addCase(verifyOtp.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
       .addCase(verifyOtp.fulfilled, (state, action) => {
         state.loading = false;
         state.isAuthenticated = true;
         state.user = toUser(action.payload);
+        applyBiometric(state, (action.payload as { biometric?: StoredBiometric }).biometric);
         state.activeRole = resolveActiveRole(state.user?.roles ?? []);
         state.otpSent = false;
         state.otpIdentifier = null;
@@ -423,7 +498,6 @@ const authSlice = createSlice({
       .addCase(loadBiometricState.fulfilled, (state, action) => {
         state.biometricSupported = action.payload.biometricSupported;
         state.biometricTypes = action.payload.biometricTypes;
-        state.biometricPromptShown = action.payload.biometricPromptShown;
       })
 
       .addCase(enableBiometric.fulfilled, (state) => {
@@ -442,6 +516,7 @@ const authSlice = createSlice({
 
       .addCase(disableBiometric.fulfilled, (state) => {
         state.biometricEnabled = false;
+        state.biometricPromptShown = true;
         state.locked = false;
       })
 
@@ -463,11 +538,19 @@ const authSlice = createSlice({
         state.bootstrapFailed = false;
         state.activeRole = null;
         state.biometricEnabled = false;
-        state.biometricPromptShown = false;
+        state.biometricPromptShown = true;
         state.locked = false;
+        state.pendingAction = null;
       });
   },
 });
 
-export const { clearError, resetOtpState, patchUser } = authSlice.actions;
+export const {
+  clearError,
+  resetOtpState,
+  patchUser,
+  setPendingAction,
+  clearPendingAction,
+  sessionExpired,
+} = authSlice.actions;
 export default authSlice.reducer;

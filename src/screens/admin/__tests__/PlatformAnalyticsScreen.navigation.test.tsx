@@ -32,15 +32,15 @@ describe('PlatformAnalyticsScreen navigation — Bug 27/30/31', () => {
     const screen = render(<PlatformAnalyticsScreen navigation={navigation} />);
     await waitFor(() => expect(screen.getByLabelText('View Total Properties')).toBeTruthy());
 
-    const listingCases: Array<[string, string]> = [
-      ['View Total Properties',  'ALL'],
-      ['View Active Listings',   'ACTIVE'],
-      ['View Pending Review',    'PENDING_APPROVAL'],
-      ['View Active',            'ACTIVE'],
-      ['View Pending Approval',  'PENDING_APPROVAL'],
-      ['View Sold',              'SOLD'],
-      ['View Rented',            'RENTED'],
-      ['View New Properties',    'ALL'],
+    const listingCases: [string, string][] = [
+      ['View Total Properties', 'ALL'],
+      ['View Active Listings', 'ACTIVE'],
+      ['View Pending Review', 'PENDING_APPROVAL'],
+      ['View Active', 'ACTIVE'],
+      ['View Pending Approval', 'PENDING_APPROVAL'],
+      ['View Sold', 'SOLD'],
+      ['View Rented', 'RENTED'],
+      ['View New Properties', 'ALL'],
     ];
 
     for (const [label, status] of listingCases) {
@@ -61,7 +61,8 @@ describe('PlatformAnalyticsScreen navigation — Bug 27/30/31', () => {
       tabs.navigate.mockClear();
       fireEvent.press(screen.getByLabelText(label));
       expect(tabs.navigate).toHaveBeenCalledWith('Users', {
-        screen: 'ManageUsers', params: { roleFilter: null },
+        screen: 'ManageUsers',
+        params: { roleFilter: null },
       });
     }
   });
@@ -71,15 +72,21 @@ describe('PlatformAnalyticsScreen navigation — Bug 27/30/31', () => {
     await waitFor(() => expect(screen.getByLabelText('View Total Properties')).toBeTruthy());
 
     const listingLabels = [
-      'View Total Properties', 'View Active Listings', 'View Pending Review',
-      'View Active', 'View Pending Approval', 'View Sold', 'View Rented', 'View New Properties',
+      'View Total Properties',
+      'View Active Listings',
+      'View Pending Review',
+      'View Active',
+      'View Pending Approval',
+      'View Sold',
+      'View Rented',
+      'View New Properties',
     ];
     for (const label of listingLabels) {
       fireEvent.press(screen.getByLabelText(label));
     }
 
     const listingTabCalls = tabs.navigate.mock.calls.filter(
-      ([route]: string[]) => route === 'Listings'
+      ([route]: string[]) => route === 'Listings',
     );
     expect(listingTabCalls).toHaveLength(0);
   });

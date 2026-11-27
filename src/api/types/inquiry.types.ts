@@ -2,7 +2,7 @@ export interface CreateInquiryRequest {
   propertyId: number;
   name: string;
   email: string;
-  phone?: string;
+  phone: string;
   message: string;
 }
 

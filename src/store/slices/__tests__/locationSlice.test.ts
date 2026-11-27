@@ -20,8 +20,8 @@ jest.mock('@/utils/helpers/storage', () => ({
 
 const CITY = { id: 1, name: 'Austin', stateName: 'Texas', latitude: 30.27, longitude: -97.74 };
 
-describe('locationSlice (Bug 14)', () => {
-  it('resets to initial state on logout.fulfilled, so a confirmed location does not leak to the next login', () => {
+describe('locationSlice: city is per device (ADR-0010 Am. 3, replaces Bug 14)', () => {
+  it('keeps the confirmed city on logout.fulfilled, so the signed-out guest stays in it', () => {
     let state = locationReducer(undefined, { type: '@@INIT' });
     state = locationReducer(state, selectCity(CITY as any));
     state = locationReducer(state, confirmLocation());
@@ -31,9 +31,8 @@ describe('locationSlice (Bug 14)', () => {
 
     const afterLogout = locationReducer(state, { type: logout.fulfilled.type });
 
-    expect(afterLogout.hasSelected).toBe(false);
-    expect(afterLogout.selectedCity).toBeNull();
-    expect(afterLogout.selectedLocalities).toEqual([]);
-    expect(afterLogout.coordinates).toEqual({ latitude: null, longitude: null });
+    expect(afterLogout).toBe(state);
+    expect(afterLogout.hasSelected).toBe(true);
+    expect(afterLogout.selectedCity).toEqual(CITY);
   });
 });

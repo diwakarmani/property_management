@@ -2,7 +2,6 @@ import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
-  TextInput,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -20,6 +19,7 @@ import type { RootState, AppDispatch } from '@/store';
 import { UserService } from '@/api/services/user.service';
 import { fetchUser } from '@/store/slices/authSlice';
 import { toIsoDateOrEmpty } from '@/utils/helpers/dateOfBirth';
+import type { TextInputInstance } from 'react-native';
 
 const GENDER_OPTIONS = [
   { label: 'Male', value: 'MALE', icon: 'male-outline' },
@@ -28,8 +28,18 @@ const GENDER_OPTIONS = [
 ];
 
 const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const CURRENT_YEAR = new Date().getFullYear();
@@ -41,11 +51,12 @@ const parseIsoDate = (value?: string) => {
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
 };
 
-const formatIsoDate = (date: Date) => [
-  date.getFullYear(),
-  String(date.getMonth() + 1).padStart(2, '0'),
-  String(date.getDate()).padStart(2, '0'),
-].join('-');
+const formatIsoDate = (date: Date) =>
+  [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
 
 const DateOfBirthPicker = ({
   visible,
@@ -102,10 +113,19 @@ const DateOfBirthPicker = ({
               accessibilityLabel="Previous month"
               accessibilityState={{ disabled: atMinimumMonth }}
             >
-              <Ionicons name="chevron-back" size={22} color={atMinimumMonth ? colors.textLight : colors.primary} />
+              <Ionicons
+                name="chevron-back"
+                size={22}
+                color={atMinimumMonth ? colors.textLight : colors.primary}
+              />
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => setShowYears(current => !current)} accessibilityLabel="Choose year">
-              <Text style={styles.calendarMonth}>{MONTHS[month]} {year}</Text>
+            <TouchableOpacity
+              onPress={() => setShowYears((current) => !current)}
+              accessibilityLabel="Choose year"
+            >
+              <Text style={styles.calendarMonth}>
+                {MONTHS[month]} {year}
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => changeMonth(1)}
@@ -113,47 +133,76 @@ const DateOfBirthPicker = ({
               accessibilityLabel="Next month"
               accessibilityState={{ disabled: atCurrentMonth }}
             >
-              <Ionicons name="chevron-forward" size={22} color={atCurrentMonth ? colors.textLight : colors.primary} />
+              <Ionicons
+                name="chevron-forward"
+                size={22}
+                color={atCurrentMonth ? colors.textLight : colors.primary}
+              />
             </TouchableOpacity>
           </View>
 
           {showYears ? (
             <ScrollView style={styles.yearList} contentContainerStyle={styles.yearGrid}>
-              {DOB_YEARS.map(option => (
+              {DOB_YEARS.map((option) => (
                 <TouchableOpacity
                   key={option}
                   style={[styles.yearOption, option === year && styles.yearOptionActive]}
-                  onPress={() => { setYear(option); setShowYears(false); }}
+                  onPress={() => {
+                    setYear(option);
+                    setShowYears(false);
+                  }}
                   accessibilityLabel={`Select year ${option}`}
                 >
-                  <Text style={[styles.yearOptionText, option === year && styles.yearOptionTextActive]}>{option}</Text>
+                  <Text
+                    style={[styles.yearOptionText, option === year && styles.yearOptionTextActive]}
+                  >
+                    {option}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
           ) : (
             <>
               <View style={styles.weekRow}>
-                {WEEKDAYS.map((day, index) => <Text key={`${day}-${index}`} style={styles.weekday}>{day}</Text>)}
+                {WEEKDAYS.map((day, index) => (
+                  <Text key={`${day}-${index}`} style={styles.weekday}>
+                    {day}
+                  </Text>
+                ))}
               </View>
               <View style={styles.dayGrid}>
-                {Array.from({ length: firstWeekday }).map((_, index) => <View key={`blank-${index}`} style={styles.dayCell} />)}
-                {Array.from({ length: daysInMonth }, (_, index) => index + 1).map(day => {
+                {Array.from({ length: firstWeekday }).map((_, index) => (
+                  <View key={`blank-${index}`} style={styles.dayCell} />
+                ))}
+                {Array.from({ length: daysInMonth }, (_, index) => index + 1).map((day) => {
                   const date = new Date(year, month, day);
                   const isFuture = date > today;
-                  const isSelected = selected.getFullYear() === year
-                    && selected.getMonth() === month
-                    && selected.getDate() === day;
+                  const isSelected =
+                    selected.getFullYear() === year &&
+                    selected.getMonth() === month &&
+                    selected.getDate() === day;
                   const iso = formatIsoDate(date);
                   return (
                     <TouchableOpacity
                       key={day}
                       style={[styles.dayCell, isSelected && styles.dayCellSelected]}
                       disabled={isFuture}
-                      onPress={() => { onSelect(iso); onClose(); }}
+                      onPress={() => {
+                        onSelect(iso);
+                        onClose();
+                      }}
                       accessibilityLabel={`Select ${iso}`}
                       accessibilityState={{ disabled: isFuture, selected: isSelected }}
                     >
-                      <Text style={[styles.dayText, isFuture && styles.dayTextDisabled, isSelected && styles.dayTextSelected]}>{day}</Text>
+                      <Text
+                        style={[
+                          styles.dayText,
+                          isFuture && styles.dayTextDisabled,
+                          isSelected && styles.dayTextSelected,
+                        ]}
+                      >
+                        {day}
+                      </Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -173,11 +222,17 @@ const EditProfileScreen = ({ navigation }: any) => {
   const [datePickerVisible, setDatePickerVisible] = useState(false);
 
   // Field refs for sequential keyboard navigation
-  const lastNameRef = useRef<TextInput>(null);
-  const occupationRef = useRef<TextInput>(null);
-  const websiteRef = useRef<TextInput>(null);
+  const lastNameRef = useRef<TextInputInstance>(null);
+  const occupationRef = useRef<TextInputInstance>(null);
+  const websiteRef = useRef<TextInputInstance>(null);
 
-  const { control, handleSubmit, setValue, watch, formState: { errors, isSubmitting } } = useForm({
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm({
     defaultValues: {
       firstName: user?.firstName || '',
       lastName: user?.lastName || '',
@@ -207,9 +262,7 @@ const EditProfileScreen = ({ navigation }: any) => {
       await UserService.updateMe(payload);
       await dispatch(fetchUser());
       navigation.goBack();
-    } catch {
-
-    }
+    } catch {}
   };
 
   return (
@@ -307,7 +360,7 @@ const EditProfileScreen = ({ navigation }: any) => {
             <Text style={styles.sectionTitle}>Gender</Text>
           </View>
           <View style={styles.genderRow}>
-            {GENDER_OPTIONS.map(opt => {
+            {GENDER_OPTIONS.map((opt) => {
               const active = selectedGender === opt.value;
               return (
                 <TouchableOpacity
@@ -315,8 +368,14 @@ const EditProfileScreen = ({ navigation }: any) => {
                   style={[styles.genderChip, active && styles.genderChipActive]}
                   onPress={() => setSelectedGender(active ? '' : opt.value)}
                 >
-                  <Ionicons name={opt.icon as any} size={15} color={active ? colors.white : colors.textSecondary} />
-                  <Text style={[styles.genderChipText, active && styles.genderChipTextActive]}>{opt.label}</Text>
+                  <Ionicons
+                    name={opt.icon as any}
+                    size={15}
+                    color={active ? colors.white : colors.textSecondary}
+                  />
+                  <Text style={[styles.genderChipText, active && styles.genderChipTextActive]}>
+                    {opt.label}
+                  </Text>
                 </TouchableOpacity>
               );
             })}
@@ -395,7 +454,9 @@ const EditProfileScreen = ({ navigation }: any) => {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Ionicons name="shield-checkmark-outline" size={16} color={colors.textSecondary} />
-            <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Contact Info (OTP-verified)</Text>
+            <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
+              Contact Info (OTP-verified)
+            </Text>
           </View>
 
           <View style={styles.readonlyField}>
@@ -431,7 +492,9 @@ const EditProfileScreen = ({ navigation }: any) => {
 
         <TouchableOpacity
           style={[styles.saveBtn, isSubmitting && styles.saveBtnDisabled]}
-          onPress={handleSubmit(onSubmit)}
+          onPress={() => {
+            void handleSubmit(onSubmit)();
+          }}
           disabled={isSubmitting}
           accessibilityRole="button"
           accessibilityLabel="Save changes"
@@ -583,24 +646,48 @@ const styles = StyleSheet.create({
     maxHeight: '82%',
   },
   calendarTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  calendarTitle: { fontSize: typography.fontSize.lg, fontWeight: typography.fontWeight.bold, color: colors.text },
+  calendarTitle: {
+    fontSize: typography.fontSize.lg,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.text,
+  },
   calendarHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: spacing.lg,
   },
-  calendarMonth: { fontSize: typography.fontSize.md, fontWeight: typography.fontWeight.bold, color: colors.primary },
+  calendarMonth: {
+    fontSize: typography.fontSize.md,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.primary,
+  },
   weekRow: { flexDirection: 'row' },
-  weekday: { width: '14.2857%', textAlign: 'center', fontSize: typography.fontSize.xs, color: colors.textSecondary },
+  weekday: {
+    width: '14.2857%',
+    textAlign: 'center',
+    fontSize: typography.fontSize.xs,
+    color: colors.textSecondary,
+  },
   dayGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.sm },
-  dayCell: { width: '14.2857%', height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
+  dayCell: {
+    width: '14.2857%',
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
+  },
   dayCellSelected: { backgroundColor: colors.primary },
   dayText: { fontSize: typography.fontSize.sm, color: colors.text },
   dayTextDisabled: { color: colors.textLight },
   dayTextSelected: { color: colors.white, fontWeight: typography.fontWeight.bold },
   yearList: { maxHeight: 280 },
-  yearGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: spacing.sm },
+  yearGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
   yearOption: {
     width: '30%',
     paddingVertical: spacing.sm,
@@ -626,7 +713,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   genderChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  genderChipText: { fontSize: typography.fontSize.sm, color: colors.textSecondary, fontWeight: typography.fontWeight.medium },
+  genderChipText: {
+    fontSize: typography.fontSize.sm,
+    color: colors.textSecondary,
+    fontWeight: typography.fontWeight.medium,
+  },
   genderChipTextActive: { color: colors.white, fontWeight: typography.fontWeight.bold },
 
   bioWrap: { gap: 4 },
@@ -651,7 +742,12 @@ const styles = StyleSheet.create({
   },
   readonlyInfo: { flex: 1 },
   readonlyLabel: { fontSize: typography.fontSize.xs, color: colors.textSecondary },
-  readonlyValue: { fontSize: typography.fontSize.md, color: colors.text, fontWeight: typography.fontWeight.medium, marginTop: 2 },
+  readonlyValue: {
+    fontSize: typography.fontSize.md,
+    color: colors.text,
+    fontWeight: typography.fontWeight.medium,
+    marginTop: 2,
+  },
   fieldSeparator: { height: 1, backgroundColor: colors.borderLight, marginVertical: 2 },
   changeLink: {
     fontSize: typography.fontSize.sm,
@@ -676,7 +772,11 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   saveBtnDisabled: { opacity: 0.55 },
-  saveBtnText: { color: colors.white, fontSize: typography.fontSize.md, fontWeight: typography.fontWeight.bold },
+  saveBtnText: {
+    color: colors.white,
+    fontSize: typography.fontSize.md,
+    fontWeight: typography.fontWeight.bold,
+  },
 });
 
 export default EditProfileScreen;

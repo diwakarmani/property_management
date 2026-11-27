@@ -11,29 +11,32 @@ import {
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, typography, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 import type { PropertyDTO } from '@/api/types/property.types';
+import { cardImageOf } from '@/utils/helpers/cardImage';
 import {
   useMyListingsInfiniteQuery,
   useRequestDeletionMutation,
   usePublishPropertyMutation,
 } from '@/api/hooks/useProperties';
+import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import OptimizedImage from '@/components/common/OptimizedImage';
 import AsyncBoundary from '@/components/common/AsyncBoundary';
 import { formatPrice } from '@/utils/helpers/formatPrice';
+import { bedsLabel } from '@/utils/constants/listingOptions';
 
 const STATUS_TABS = [
-  { key: 'ALL',                label: 'All',       icon: 'apps-outline',             color: colors.textSecondary },
-  { key: 'ACTIVE',             label: 'Active',    icon: 'checkmark-circle-outline', color: '#27AE60' },
-  { key: 'DRAFT',              label: 'Draft',     icon: 'document-outline',         color: '#95A5A6' },
-  { key: 'PENDING_APPROVAL',   label: 'Pending',   icon: 'time-outline',             color: '#F39C12' },
-  { key: 'DELETION_REQUESTED', label: 'Delete Req.', icon: 'hourglass-outline',      color: '#E67E22' },
-  { key: 'SOLD',               label: 'Sold',      icon: 'cash-outline',             color: '#2980B9' },
-  { key: 'RENTED',             label: 'Rented',    icon: 'key-outline',              color: '#8E44AD' },
-  { key: 'INACTIVE',           label: 'Removed',   icon: 'archive-outline',          color: '#C0392B' },
+  { key: 'ALL', label: 'All', icon: 'apps-outline', color: colors.textSecondary },
+  { key: 'ACTIVE', label: 'Active', icon: 'checkmark-circle-outline', color: '#27AE60' },
+  { key: 'DRAFT', label: 'Draft', icon: 'document-outline', color: '#95A5A6' },
+  { key: 'PENDING_APPROVAL', label: 'Pending', icon: 'time-outline', color: '#F39C12' },
+  { key: 'DELETION_REQUESTED', label: 'Delete Req.', icon: 'hourglass-outline', color: '#E67E22' },
+  { key: 'SOLD', label: 'Sold', icon: 'cash-outline', color: '#2980B9' },
+  { key: 'RENTED', label: 'Rented', icon: 'key-outline', color: '#8E44AD' },
+  { key: 'INACTIVE', label: 'Removed', icon: 'archive-outline', color: '#C0392B' },
 ] as const;
 
-type StatusTab = typeof STATUS_TABS[number]['key'];
+type StatusTab = (typeof STATUS_TABS)[number]['key'];
 
 const STATUS_COLORS: Record<string, string> = {
   ACTIVE: '#27AE60',
@@ -76,14 +79,10 @@ const ChipBar = ({ activeTab, onSelect, counts }: ChipBarProps) => (
             size={13}
             color={active ? tab.color : colors.textLight}
           />
-          <Text style={[chipStyles.label, active && { color: tab.color }]}>
-            {tab.label}
-          </Text>
+          <Text style={[chipStyles.label, active && { color: tab.color }]}>{tab.label}</Text>
           {count > 0 && (
             <View style={[chipStyles.badge, active && { backgroundColor: tab.color }]}>
-              <Text style={[chipStyles.badgeText, active && { color: colors.white }]}>
-                {count}
-              </Text>
+              <Text style={[chipStyles.badgeText, active && { color: colors.white }]}>{count}</Text>
             </View>
           )}
         </TouchableOpacity>
@@ -142,11 +141,36 @@ const chipStyles = StyleSheet.create({
 type BannerCfg = { icon: string; color: string; bg: string; text: string };
 
 const STATUS_BANNERS: Record<string, BannerCfg> = {
-  PENDING_APPROVAL:   { icon: 'time-outline',      color: '#F39C12', bg: '#FEF9E7', text: 'Under review — awaiting listing approval' },
-  DELETION_REQUESTED: { icon: 'hourglass-outline', color: '#E67E22', bg: '#FDF2E9', text: 'Deletion request submitted — awaiting admin approval' },
-  SOLD:               { icon: 'cash-outline',      color: '#2980B9', bg: '#EBF5FB', text: 'This property has been sold' },
-  RENTED:             { icon: 'key-outline',       color: '#8E44AD', bg: '#F5EEF8', text: 'This property is currently rented' },
-  INACTIVE:           { icon: 'archive-outline',   color: '#C0392B', bg: '#FDEDEC', text: 'Removed — deletion approved by admin' },
+  PENDING_APPROVAL: {
+    icon: 'time-outline',
+    color: '#F39C12',
+    bg: '#FEF9E7',
+    text: 'Under review — awaiting listing approval',
+  },
+  DELETION_REQUESTED: {
+    icon: 'hourglass-outline',
+    color: '#E67E22',
+    bg: '#FDF2E9',
+    text: 'Deletion request submitted — awaiting admin approval',
+  },
+  SOLD: {
+    icon: 'cash-outline',
+    color: '#2980B9',
+    bg: '#EBF5FB',
+    text: 'This property has been sold',
+  },
+  RENTED: {
+    icon: 'key-outline',
+    color: '#8E44AD',
+    bg: '#F5EEF8',
+    text: 'This property is currently rented',
+  },
+  INACTIVE: {
+    icon: 'archive-outline',
+    color: '#C0392B',
+    bg: '#FDEDEC',
+    text: 'Removed — deletion approved by admin',
+  },
 };
 
 const StatusBanner = ({ status }: { status: string }) => {
@@ -185,7 +209,7 @@ const IMAGE_ACCESSIBLE_STATUSES = new Set(['ACTIVE', 'DRAFT', 'PENDING_APPROVAL'
 
 const ListingCard = ({ item, navigation, onRequestDelete, onPublish }: ListingCardProps) => {
   const statusColor = STATUS_COLORS[item.status] ?? colors.textSecondary;
-  const statusLabel = STATUS_TABS.find(t => t.key === item.status)?.label ?? item.status;
+  const statusLabel = STATUS_TABS.find((t) => t.key === item.status)?.label ?? item.status;
   const showActions = EDITABLE_STATUSES.has(item.status);
   const showImageBtn = IMAGE_ACCESSIBLE_STATUSES.has(item.status);
   const showBanner = !!STATUS_BANNERS[item.status];
@@ -200,9 +224,8 @@ const ListingCard = ({ item, navigation, onRequestDelete, onPublish }: ListingCa
       onPress={() => navigation.navigate('PropertyDetail', { id: item.id })}
       activeOpacity={0.88}
     >
-
       <View style={cardStyles.imageWrap}>
-        <OptimizedImage uri={item.primaryImageUrl ?? ''} style={cardStyles.image} />
+        <OptimizedImage uri={cardImageOf(item) ?? ''} style={cardStyles.image} />
 
         <View style={[cardStyles.statusPill, { backgroundColor: statusColor }]}>
           <Text style={cardStyles.statusPillText}>{statusLabel}</Text>
@@ -212,19 +235,22 @@ const ListingCard = ({ item, navigation, onRequestDelete, onPublish }: ListingCa
       </View>
 
       <View style={cardStyles.body}>
-        <Text style={[cardStyles.title, item.status === 'INACTIVE' && cardStyles.titleDim]} numberOfLines={1}>
+        <Text
+          style={[cardStyles.title, item.status === 'INACTIVE' && cardStyles.titleDim]}
+          numberOfLines={1}
+        >
           {item.title}
         </Text>
         <Text style={cardStyles.price}>{formatPrice(item.price)}</Text>
         <Text style={cardStyles.location} numberOfLines={1}>
-          {item.locality}, {item.city}
+          {[item.locality, item.city].filter(Boolean).join(', ')}
         </Text>
 
         <View style={cardStyles.meta}>
           {item.bedrooms ? (
             <View style={cardStyles.metaItem}>
               <Ionicons name="bed-outline" size={13} color={colors.textSecondary} />
-              <Text style={cardStyles.metaText}>{item.bedrooms} BHK</Text>
+              <Text style={cardStyles.metaText}>{bedsLabel(item.bedrooms)}</Text>
             </View>
           ) : null}
           <View style={cardStyles.metaItem}>
@@ -250,7 +276,12 @@ const ListingCard = ({ item, navigation, onRequestDelete, onPublish }: ListingCa
               {showImageBtn && (
                 <TouchableOpacity
                   style={cardStyles.iconBtn}
-                  onPress={() => navigation.navigate('PropertyImages', { propertyId: item.id, propertyTitle: item.title })}
+                  onPress={() =>
+                    navigation.navigate('PropertyImages', {
+                      propertyId: item.id,
+                      propertyTitle: item.title,
+                    })
+                  }
                   accessibilityLabel="Manage images"
                 >
                   <Ionicons name="images-outline" size={16} color={colors.primary} />
@@ -300,7 +331,7 @@ const cardStyles = StyleSheet.create({
   imageWrap: { position: 'relative', height: 150 },
   image: { width: '100%', height: '100%' },
   inactiveOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.28)',
   },
   statusPill: {
@@ -366,13 +397,26 @@ const MyListingsScreen = ({ navigation, route }: any) => {
       setActiveTab(route.params.initialTab);
     }
   }, [route?.params?.initialTab]);
-  const { data, isLoading, isError, error, refetch, isFetching, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useMyListingsInfiniteQuery();
+  const {
+    data,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isFetching,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useMyListingsInfiniteQuery();
+  // An admin may have approved or rejected a listing since the agent last looked.
+  useRefetchOnFocus(refetch);
   const allListings = data?.items ?? [];
   const requestDeletion = useRequestDeletionMutation();
   const publishListing = usePublishPropertyMutation();
 
-  const errorMessage = isError ? (error as any)?.response?.data?.message ?? 'Could not load your listings.' : null;
+  const errorMessage = isError
+    ? ((error as any)?.response?.data?.message ?? 'Could not load your listings.')
+    : null;
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { ALL: allListings.length };
@@ -383,11 +427,11 @@ const MyListingsScreen = ({ navigation, route }: any) => {
   }, [allListings]);
 
   const filtered = useMemo(
-    () => activeTab === 'ALL' ? allListings : allListings.filter(p => p.status === activeTab),
+    () => (activeTab === 'ALL' ? allListings : allListings.filter((p) => p.status === activeTab)),
     [allListings, activeTab],
   );
 
-  const activeTabCfg = STATUS_TABS.find(t => t.key === activeTab) ?? STATUS_TABS[0];
+  const activeTabCfg = STATUS_TABS.find((t) => t.key === activeTab) ?? STATUS_TABS[0];
 
   const handleRequestDelete = (property: PropertyDTO) => {
     Alert.alert(
@@ -400,25 +444,37 @@ const MyListingsScreen = ({ navigation, route }: any) => {
           style: 'destructive',
           onPress: () =>
             requestDeletion.mutate(property.id, {
-              onSuccess: () => Alert.alert('Request Submitted', 'Awaiting admin approval. You can track it in the "Del. Req." tab.'),
-              onError: (e: any) => Alert.alert('Error', e?.response?.data?.message ?? 'Failed to submit deletion request.'),
+              onSuccess: () =>
+                Alert.alert(
+                  'Request Submitted',
+                  'Awaiting admin approval. You can track it in the "Del. Req." tab.',
+                ),
+              onError: (e: any) =>
+                Alert.alert(
+                  'Error',
+                  e?.response?.data?.message ?? 'Failed to submit deletion request.',
+                ),
             }),
         },
-      ]
+      ],
     );
   };
 
   const handlePublish = (property: PropertyDTO) => {
     publishListing.mutate(property.id, {
-      onSuccess: () => Alert.alert('Submitted for Review', 'Your listing has been submitted for admin approval. You can track it in the "Pending" tab.'),
-      onError: (e: any) => Alert.alert('Error', e?.response?.data?.message ?? 'Failed to submit listing.'),
+      onSuccess: () =>
+        Alert.alert(
+          'Submitted for Review',
+          'Your listing has been submitted for admin approval. You can track it in the "Pending" tab.',
+        ),
+      onError: (e: any) =>
+        Alert.alert('Error', e?.response?.data?.message ?? 'Failed to submit listing.'),
     });
   };
 
   return (
     <AsyncBoundary loading={isLoading} error={errorMessage} onRetry={() => refetch()}>
       <View style={styles.container}>
-
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             {navigation.canGoBack() && (
@@ -436,25 +492,18 @@ const MyListingsScreen = ({ navigation, route }: any) => {
               <Text style={styles.headerSub}>{allListings.length} total properties</Text>
             </View>
           </View>
-          <TouchableOpacity
-            style={styles.createBtn}
-            onPress={() => navigation.navigate('Create')}
-          >
+          <TouchableOpacity style={styles.createBtn} onPress={() => navigation.navigate('Create')}>
             <Ionicons name="add" size={18} color={colors.white} />
             <Text style={styles.createBtnText}>New</Text>
           </TouchableOpacity>
         </View>
 
-        <ChipBar
-          activeTab={activeTab}
-          onSelect={setActiveTab}
-          counts={counts}
-        />
+        <ChipBar activeTab={activeTab} onSelect={setActiveTab} counts={counts} />
 
         <FlatList
           style={styles.listFlex}
           data={filtered}
-          keyExtractor={item => item.id.toString()}
+          keyExtractor={(item) => item.id.toString()}
           renderItem={({ item }) => (
             <ListingCard
               item={item}
@@ -464,15 +513,22 @@ const MyListingsScreen = ({ navigation, route }: any) => {
             />
           )}
           contentContainerStyle={styles.list}
-          onEndReached={() => { if (hasNextPage && !isFetchingNextPage) fetchNextPage(); }}
+          onEndReached={() => {
+            if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+          }}
           onEndReachedThreshold={0.4}
           ListFooterComponent={
-            isFetchingNextPage
-              ? <ActivityIndicator style={styles.loadMoreSpinner} color={colors.primary} />
-              : null
+            isFetchingNextPage ? (
+              <ActivityIndicator style={styles.loadMoreSpinner} color={colors.primary} />
+            ) : undefined
           }
           refreshControl={
-            <RefreshControl refreshing={isFetching && !isLoading} onRefresh={() => refetch()} />
+            <RefreshControl
+              refreshing={isFetching && !isLoading}
+              onRefresh={() => {
+                void refetch();
+              }}
+            />
           }
           ListEmptyComponent={
             <View style={styles.empty}>
@@ -482,9 +538,11 @@ const MyListingsScreen = ({ navigation, route }: any) => {
                 color={colors.textSecondary}
               />
               <Text style={styles.emptyTitle}>
-                {activeTab === 'ALL' ? 'No listings yet' :
-                 activeTab === 'INACTIVE' ? 'No removed properties' :
-                 `No ${activeTabCfg.label.toLowerCase()} listings`}
+                {activeTab === 'ALL'
+                  ? 'No listings yet'
+                  : activeTab === 'INACTIVE'
+                    ? 'No removed properties'
+                    : `No ${activeTabCfg.label.toLowerCase()} listings`}
               </Text>
               {activeTab === 'INACTIVE' && (
                 <Text style={styles.emptySub}>
@@ -566,7 +624,12 @@ const styles = StyleSheet.create({
   loadMoreSpinner: { paddingVertical: spacing.lg },
 
   empty: { alignItems: 'center', padding: spacing.xl, gap: spacing.md, paddingTop: 60 },
-  emptyTitle: { fontSize: 16, fontWeight: '600' as const, color: colors.textSecondary, textAlign: 'center' },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: '600' as const,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
   emptySub: { fontSize: 13, color: colors.textLight, textAlign: 'center', lineHeight: 20 },
   emptyCreateBtn: {
     backgroundColor: colors.primary,

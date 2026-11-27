@@ -1,5 +1,3 @@
-
-
 import React from 'react';
 import { render, waitFor, fireEvent, act } from '@testing-library/react-native';
 import PropertyImagesScreen from '../PropertyImagesScreen';
@@ -9,9 +7,9 @@ import { queryClient, queryKeys } from '@/api/queryClient';
 
 jest.mock('@/api/services/property.service', () => ({
   PropertyService: {
-    getImages:       jest.fn(),
-    addImage:        jest.fn(),
-    deleteImage:     jest.fn(),
+    getImages: jest.fn(),
+    addImage: jest.fn(),
+    deleteImage: jest.fn(),
     setPrimaryImage: jest.fn(),
   },
 }));
@@ -28,8 +26,8 @@ jest.mock('expo-image-picker', () => ({
 
 jest.mock('@/api/queryClient', () => ({
   queryClient: { invalidateQueries: jest.fn() },
-  queryKeys:   { property: (id: number) => ['property', id] },
-  STALE_TIME:  {},
+  queryKeys: { property: (id: number) => ['property', id] },
+  STALE_TIME: {},
 }));
 
 const PROPERTY_ID = 99;
@@ -56,7 +54,9 @@ describe('PropertyImagesScreen — multi-select upload (Bug 35)', () => {
 
     await waitFor(() => expect(screen.getByText('Add Photo')).toBeTruthy());
 
-    await act(async () => { fireEvent.press(screen.getByText('Add Photo')); });
+    await act(async () => {
+      fireEvent.press(screen.getByText('Add Photo'));
+    });
 
     expect(capturedOptions).toBeDefined();
     expect(capturedOptions.allowsMultipleSelection).toBe(true);
@@ -79,14 +79,22 @@ describe('PropertyImagesScreen — multi-select upload (Bug 35)', () => {
       .mockResolvedValueOnce(res('https://cdn.example.com/b.jpg'))
       .mockResolvedValueOnce(res('https://cdn.example.com/c.jpg'));
     (PropertyService.addImage as jest.Mock)
-      .mockResolvedValueOnce(res({ id: 1, imageUrl: 'https://cdn.example.com/a.jpg', isPrimary: true }))
-      .mockResolvedValueOnce(res({ id: 2, imageUrl: 'https://cdn.example.com/b.jpg', isPrimary: false }))
-      .mockResolvedValueOnce(res({ id: 3, imageUrl: 'https://cdn.example.com/c.jpg', isPrimary: false }));
+      .mockResolvedValueOnce(
+        res({ id: 1, imageUrl: 'https://cdn.example.com/a.jpg', isPrimary: true }),
+      )
+      .mockResolvedValueOnce(
+        res({ id: 2, imageUrl: 'https://cdn.example.com/b.jpg', isPrimary: false }),
+      )
+      .mockResolvedValueOnce(
+        res({ id: 3, imageUrl: 'https://cdn.example.com/c.jpg', isPrimary: false }),
+      );
 
     const screen = render(<PropertyImagesScreen navigation={nav} route={route} />);
     await waitFor(() => expect(screen.getByText('Add Photo')).toBeTruthy());
 
-    await act(async () => { fireEvent.press(screen.getByText('Add Photo')); });
+    await act(async () => {
+      fireEvent.press(screen.getByText('Add Photo'));
+    });
 
     await waitFor(() => {
       expect(UploadService.uploadImage).toHaveBeenCalledTimes(3);
@@ -98,13 +106,24 @@ describe('PropertyImagesScreen — multi-select upload (Bug 35)', () => {
 
     expect(PropertyService.addImage).toHaveBeenCalledTimes(3);
 
-    expect(PropertyService.addImage).toHaveBeenNthCalledWith(1, PROPERTY_ID, 'https://cdn.example.com/a.jpg', true);
-    expect(PropertyService.addImage).toHaveBeenNthCalledWith(2, PROPERTY_ID, 'https://cdn.example.com/b.jpg', false);
+    expect(PropertyService.addImage).toHaveBeenNthCalledWith(
+      1,
+      PROPERTY_ID,
+      'https://cdn.example.com/a.jpg',
+      true,
+    );
+    expect(PropertyService.addImage).toHaveBeenNthCalledWith(
+      2,
+      PROPERTY_ID,
+      'https://cdn.example.com/b.jpg',
+      false,
+    );
 
-    expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(1);
-    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
-      queryKey: queryKeys.property(PROPERTY_ID),
-    });
+    // One refresh for the batch, not one per photo.
+    const forThisListing = (queryClient.invalidateQueries as jest.Mock).mock.calls.filter(
+      ([arg]) => JSON.stringify(arg.queryKey) === JSON.stringify(queryKeys.property(PROPERTY_ID)),
+    );
+    expect(forThisListing).toHaveLength(1);
   });
 
   it('still uploads remaining assets and shows failure count when one upload fails', async () => {
@@ -117,7 +136,7 @@ describe('PropertyImagesScreen — multi-select upload (Bug 35)', () => {
       .mockResolvedValueOnce(res('https://cdn.example.com/ok.jpg'))
       .mockRejectedValueOnce(new Error('Network error'));
     (PropertyService.addImage as jest.Mock).mockResolvedValueOnce(
-      res({ id: 5, imageUrl: 'https://cdn.example.com/ok.jpg', isPrimary: true })
+      res({ id: 5, imageUrl: 'https://cdn.example.com/ok.jpg', isPrimary: true }),
     );
 
     const { Alert } = require('react-native');
@@ -126,18 +145,23 @@ describe('PropertyImagesScreen — multi-select upload (Bug 35)', () => {
     const screen = render(<PropertyImagesScreen navigation={nav} route={route} />);
     await waitFor(() => expect(screen.getByText('Add Photo')).toBeTruthy());
 
-    await act(async () => { fireEvent.press(screen.getByText('Add Photo')); });
+    await act(async () => {
+      fireEvent.press(screen.getByText('Add Photo'));
+    });
 
     await waitFor(() => {
-
       expect(PropertyService.addImage).toHaveBeenCalledTimes(1);
 
-      expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(1);
+      // The one photo that made it still refreshes the listing, once.
+      const forThisListing = (queryClient.invalidateQueries as jest.Mock).mock.calls.filter(
+        ([arg]) => JSON.stringify(arg.queryKey) === JSON.stringify(queryKeys.property(PROPERTY_ID)),
+      );
+      expect(forThisListing).toHaveLength(1);
     });
 
     expect(Alert.alert).toHaveBeenCalledWith(
       'Some Uploads Failed',
-      expect.stringContaining('1 of 2')
+      expect.stringContaining('1 of 2'),
     );
   });
 });

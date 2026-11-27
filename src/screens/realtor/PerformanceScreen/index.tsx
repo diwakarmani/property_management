@@ -31,7 +31,9 @@ const PerformanceScreen = () => {
   const closed = (stats?.soldCount ?? 0) + (stats?.rentedCount ?? 0);
   const totalForRate = (stats?.activeListings ?? 0) + closed;
   const conversionRate = totalForRate > 0 ? Math.round((closed / totalForRate) * 100) : 0;
-  const errorMessage = isError ? (error as any)?.response?.data?.message ?? 'Could not load performance data.' : null;
+  const errorMessage = isError
+    ? ((error as any)?.response?.data?.message ?? 'Could not load performance data.')
+    : null;
 
   return (
     <AsyncBoundary loading={isLoading} error={errorMessage} onRetry={() => refetch()}>
@@ -39,7 +41,12 @@ const PerformanceScreen = () => {
         style={styles.container}
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl refreshing={isFetching && !isLoading} onRefresh={() => refetch()} />
+          <RefreshControl
+            refreshing={isFetching && !isLoading}
+            onRefresh={() => {
+              void refetch();
+            }}
+          />
         }
       >
         <Text style={styles.title}>Performance</Text>
@@ -51,12 +58,37 @@ const PerformanceScreen = () => {
         </View>
 
         <View style={styles.card}>
-          <MetricRow icon="checkmark-circle" label="Active Listings" value={stats?.activeListings ?? 0} color={colors.success} />
-          <MetricRow icon="create" label="Drafts" value={stats?.draftListings ?? 0} color={colors.textSecondary} />
-          <MetricRow icon="time" label="Pending Approval" value={stats?.pendingApprovals ?? 0} color={colors.warning} />
-          <MetricRow icon="pricetag" label="Sold" value={stats?.soldCount ?? 0} color={colors.info} />
+          <MetricRow
+            icon="checkmark-circle"
+            label="Active Listings"
+            value={stats?.activeListings ?? 0}
+            color={colors.success}
+          />
+          <MetricRow
+            icon="create"
+            label="Drafts"
+            value={stats?.draftListings ?? 0}
+            color={colors.textSecondary}
+          />
+          <MetricRow
+            icon="time"
+            label="Pending Approval"
+            value={stats?.pendingApprovals ?? 0}
+            color={colors.warning}
+          />
+          <MetricRow
+            icon="pricetag"
+            label="Sold"
+            value={stats?.soldCount ?? 0}
+            color={colors.info}
+          />
           <MetricRow icon="key" label="Rented" value={stats?.rentedCount ?? 0} color="#8E44AD" />
-          <MetricRow icon="eye" label="Total Views" value={stats?.totalViews ?? 0} color={colors.primary} />
+          <MetricRow
+            icon="eye"
+            label="Total Views"
+            value={stats?.totalViews ?? 0}
+            color={colors.primary}
+          />
         </View>
       </ScrollView>
     </AsyncBoundary>

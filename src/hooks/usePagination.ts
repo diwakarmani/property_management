@@ -5,7 +5,7 @@ interface PaginationOptions<T> {
   pageSize?: number;
 }
 
-export const usePagination = <T,>({ fetchFunction, pageSize = 20 }: PaginationOptions<T>) => {
+export const usePagination = <T>({ fetchFunction, pageSize = 20 }: PaginationOptions<T>) => {
   const [data, setData] = useState<T[]>([]);
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -20,9 +20,9 @@ export const usePagination = <T,>({ fetchFunction, pageSize = 20 }: PaginationOp
 
     try {
       const result = await fetchFunction(page, pageSize);
-      setData(prev => [...prev, ...result.content]);
+      setData((prev) => [...prev, ...result.content]);
       setHasMore(result.hasMore);
-      setPage(prev => prev + 1);
+      setPage((prev) => prev + 1);
     } catch (err: any) {
       setError(err.message || 'Failed to load data');
     } finally {

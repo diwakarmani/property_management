@@ -8,7 +8,7 @@ import authReducer, {
   unlockWithBiometrics,
 } from '../authSlice';
 import { queryClient } from '@/api/queryClient';
-import { remove, clearBiometricPreference } from '@/utils/helpers/storage';
+import { remove, setBiometricPreference } from '@/utils/helpers/storage';
 import * as biometricService from '@/utils/biometric/biometricService';
 
 jest.mock('@/api/queryClient', () => ({
@@ -25,11 +25,9 @@ jest.mock('@/utils/helpers/storage', () => ({
   getActiveRole: jest.fn().mockResolvedValue(null),
   saveActiveRole: jest.fn().mockResolvedValue(undefined),
   remove: jest.fn().mockResolvedValue(undefined),
-  getBiometricEnabled: jest.fn().mockResolvedValue(false),
-  setBiometricEnabled: jest.fn().mockResolvedValue(undefined),
-  getBiometricPromptShown: jest.fn().mockResolvedValue(false),
-  setBiometricPromptShown: jest.fn().mockResolvedValue(undefined),
-  clearBiometricPreference: jest.fn().mockResolvedValue(undefined),
+  getBiometricPreference: jest.fn().mockResolvedValue(null),
+  setBiometricPreference: jest.fn().mockResolvedValue(undefined),
+  migrateLegacyBiometricPreference: jest.fn().mockResolvedValue(undefined),
 }));
 
 jest.mock('@/utils/biometric/biometricService', () => ({
@@ -59,7 +57,10 @@ describe('authSlice', () => {
         phone: '+10000000000',
         roles: ['REALTOR'],
       };
-      const state = authReducer(initialState, fetchUser.fulfilled(payload as any, 'req', undefined));
+      const state = authReducer(
+        initialState,
+        fetchUser.fulfilled(payload as any, 'req', undefined),
+      );
 
       expect(state.isAuthenticated).toBe(true);
       expect(state.user).toEqual({
@@ -77,7 +78,11 @@ describe('authSlice', () => {
     it('defaults roles to BUYER when the payload has none', () => {
       const state = authReducer(
         initialState,
-        fetchUser.fulfilled({ email: 'x@y.com', firstName: 'X', lastName: 'Y' } as any, 'req', undefined)
+        fetchUser.fulfilled(
+          { email: 'x@y.com', firstName: 'X', lastName: 'Y' } as any,
+          'req',
+          undefined,
+        ),
       );
       expect(state.user?.roles).toEqual(['BUYER']);
     });
@@ -95,10 +100,13 @@ describe('authSlice', () => {
       const state = authReducer(
         initialState,
         bootstrapSession.fulfilled(
-          { authenticated: true, user: { email: 'a@b.com', firstName: 'A', lastName: 'B', roles: ['SELLER'] } } as any,
+          {
+            authenticated: true,
+            user: { email: 'a@b.com', firstName: 'A', lastName: 'B', roles: ['SELLER'] },
+          } as any,
           'req',
-          undefined
-        )
+          undefined,
+        ),
       );
       expect(state.bootstrapped).toBe(true);
       expect(state.isAuthenticated).toBe(true);
@@ -108,7 +116,7 @@ describe('authSlice', () => {
     it('marks bootstrapped but unauthenticated when no valid session', () => {
       const state = authReducer(
         initialState,
-        bootstrapSession.fulfilled({ authenticated: false } as any, 'req', undefined)
+        bootstrapSession.fulfilled({ authenticated: false } as any, 'req', undefined),
       );
       expect(state.bootstrapped).toBe(true);
       expect(state.isAuthenticated).toBe(false);
@@ -116,10 +124,10 @@ describe('authSlice', () => {
     });
 
     it('flags bootstrapFailed and marks bootstrapped when retries are exhausted (routes to Login)', () => {
-      const state = authReducer(
-        initialState,
-        { type: bootstrapSession.rejected.type, payload: 'bootstrap-failed' } as any
-      );
+      const state = authReducer(initialState, {
+        type: bootstrapSession.rejected.type,
+        payload: 'bootstrap-failed',
+      } as any);
       expect(state.bootstrapFailed).toBe(true);
       expect(state.bootstrapped).toBe(true);
       expect(state.isAuthenticated).toBe(false);
@@ -131,10 +139,15 @@ describe('authSlice', () => {
       const state = authReducer(
         initialState,
         login.fulfilled(
-          { email: 'admin@propertyapp.com', firstName: 'Admin', lastName: 'User', roles: ['SUPER_ADMIN'] } as any,
+          {
+            email: 'admin@propertyapp.com',
+            firstName: 'Admin',
+            lastName: 'User',
+            roles: ['SUPER_ADMIN'],
+          } as any,
           'req',
-          {} as any
-        )
+          {} as any,
+        ),
       );
       expect(state.isAuthenticated).toBe(true);
       expect(state.user?.roles).toEqual(['SUPER_ADMIN']);
@@ -146,8 +159,8 @@ describe('authSlice', () => {
         login.fulfilled(
           { email: 'a@b.com', firstName: 'A', lastName: 'B', roles: ['BUYER'] } as any,
           'req',
-          {} as any
-        )
+          {} as any,
+        ),
       );
       const state = authReducer(loggedIn, { type: logout.fulfilled.type } as any);
       expect(state.isAuthenticated).toBe(false);
@@ -163,20 +176,20 @@ describe('authSlice', () => {
       expect(queryClient.clear).toHaveBeenCalledTimes(1);
     });
 
-    it('clears the persisted selectedLocation key when the logout thunk executes (Bug 14)', async () => {
+    it('keeps the persisted city on logout: the person carries on as a guest there (ADR-0010 Am. 3)', async () => {
       const store = configureStore({ reducer: { auth: authReducer } });
 
       await store.dispatch(logout());
 
-      expect(remove).toHaveBeenCalledWith('selectedLocation');
+      expect(remove).not.toHaveBeenCalledWith('selectedLocation');
     });
 
-    it('clears the biometric preference when the logout thunk executes, so a different user on this device gets their own enroll prompt', async () => {
+    it('keeps the biometric answer on logout, so signing in again does not ask again (ADR-0018)', async () => {
       const store = configureStore({ reducer: { auth: authReducer } });
 
       await store.dispatch(logout());
 
-      expect(clearBiometricPreference).toHaveBeenCalledTimes(1);
+      expect(setBiometricPreference).not.toHaveBeenCalled();
     });
   });
 
@@ -189,11 +202,11 @@ describe('authSlice', () => {
             authenticated: true,
             user: { email: 'a@b.com', firstName: 'A', lastName: 'B', roles: ['BUYER'] },
             storedRole: null,
-            biometricEnabled: true,
+            biometric: 'on',
           } as any,
           'req',
-          undefined
-        )
+          undefined,
+        ),
       );
       expect(state.isAuthenticated).toBe(true);
       expect(state.biometricEnabled).toBe(true);
@@ -208,62 +221,83 @@ describe('authSlice', () => {
             authenticated: true,
             user: { email: 'a@b.com', firstName: 'A', lastName: 'B', roles: ['BUYER'] },
             storedRole: null,
-            biometricEnabled: false,
+            biometric: 'off',
           } as any,
           'req',
-          undefined
-        )
+          undefined,
+        ),
       );
       expect(state.locked).toBe(false);
     });
 
     it('unlocks on unlockWithBiometrics.fulfilled', () => {
-      const locked = { ...initialState, isAuthenticated: true, locked: true, biometricEnabled: true };
+      const locked = {
+        ...initialState,
+        isAuthenticated: true,
+        locked: true,
+        biometricEnabled: true,
+      };
       const state = authReducer(
         locked,
-        unlockWithBiometrics.fulfilled({ autoDisabled: false } as any, 'req', undefined)
+        unlockWithBiometrics.fulfilled({ autoDisabled: false } as any, 'req', undefined),
       );
       expect(state.locked).toBe(false);
       expect(state.biometricEnabled).toBe(true);
     });
 
     it('fails open (unlocks and disables the preference) when hardware/enrollment was revoked at the OS level', () => {
-      const locked = { ...initialState, isAuthenticated: true, locked: true, biometricEnabled: true };
+      const locked = {
+        ...initialState,
+        isAuthenticated: true,
+        locked: true,
+        biometricEnabled: true,
+      };
       const state = authReducer(
         locked,
-        unlockWithBiometrics.fulfilled({ autoDisabled: true } as any, 'req', undefined)
+        unlockWithBiometrics.fulfilled({ autoDisabled: true } as any, 'req', undefined),
       );
       expect(state.locked).toBe(false);
       expect(state.biometricEnabled).toBe(false);
     });
 
     it('stays locked and records the error on unlockWithBiometrics.rejected', () => {
-      const locked = { ...initialState, isAuthenticated: true, locked: true, biometricEnabled: true };
-      const state = authReducer(
-        locked,
-        { type: unlockWithBiometrics.rejected.type, payload: 'user_cancel' } as any
-      );
+      const locked = {
+        ...initialState,
+        isAuthenticated: true,
+        locked: true,
+        biometricEnabled: true,
+      };
+      const state = authReducer(locked, {
+        type: unlockWithBiometrics.rejected.type,
+        payload: 'user_cancel',
+      } as any);
       expect(state.locked).toBe(true);
       expect(state.biometricError).toBe('user_cancel');
     });
 
     it('only persists the enabled preference after a real successful scan (enableBiometric.fulfilled)', () => {
-      const state = authReducer(initialState, enableBiometric.fulfilled(true as any, 'req', undefined));
+      const state = authReducer(
+        initialState,
+        enableBiometric.fulfilled(true as any, 'req', undefined),
+      );
       expect(state.biometricEnabled).toBe(true);
       expect(state.biometricPromptShown).toBe(true);
     });
 
     it('does not enable the preference when the confirm scan fails (enableBiometric.rejected)', () => {
-      const state = authReducer(
-        initialState,
-        { type: enableBiometric.rejected.type, payload: 'user_cancel' } as any
-      );
+      const state = authReducer(initialState, {
+        type: enableBiometric.rejected.type,
+        payload: 'user_cancel',
+      } as any);
       expect(state.biometricEnabled).toBe(false);
       expect(state.biometricPromptShown).toBe(true);
     });
 
     it('never flips the preference on a bare enableBiometric() dispatch without a successful authenticate() call', async () => {
-      (biometricService.authenticate as jest.Mock).mockResolvedValueOnce({ success: false, error: 'user_cancel' });
+      (biometricService.authenticate as jest.Mock).mockResolvedValueOnce({
+        success: false,
+        error: 'user_cancel',
+      });
       const store = configureStore({ reducer: { auth: authReducer } });
 
       await store.dispatch(enableBiometric());

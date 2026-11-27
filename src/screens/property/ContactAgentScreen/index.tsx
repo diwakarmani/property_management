@@ -15,6 +15,8 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import { colors, typography, spacing } from '@/theme';
 import { InquiryService } from '@/api/services/inquiry.service';
+import { PublicService, normalizePhone } from '@/api/services/public.service';
+import { enquiryPhoneError } from '@/utils/validation/phone';
 import type { RootState } from '@/store';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -24,44 +26,85 @@ const ContactAgentScreen = () => {
   const navigation = useNavigation<any>();
   const { propertyId, propertyTitle } = (route.params as any) ?? {};
   const user = useSelector((s: RootState) => s.auth.user);
+  const isAuthenticated = useSelector((s: RootState) => s.auth.isAuthenticated);
+  const [sending, setSending] = useState(false);
+  const [sentAsGuest, setSentAsGuest] = useState(false);
 
   const [name, setName] = useState(
-    user ? `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() : ''
+    user ? `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() : '',
   );
   const [email, setEmail] = useState(user?.email ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
   const [message, setMessage] = useState(
-    propertyTitle
-      ? `Hi, I'm interested in "${propertyTitle}". Please share more details.`
-      : ''
+    propertyTitle ? `Hi, I'm interested in "${propertyTitle}". Please share more details.` : '',
   );
   const [touched, setTouched] = useState(false);
+  const [phoneLeft, setPhoneLeft] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
 
   const errors = {
     name: !name.trim() ? 'Name is required' : '',
     email: !EMAIL_RE.test(email.trim()) ? 'A valid email is required' : '',
+    phone: enquiryPhoneError(phone),
     message: message.trim().length < 5 ? 'Please write a short message' : '',
   };
-  const isValid = !errors.name && !errors.email && !errors.message;
+  const isValid = !errors.name && !errors.email && !errors.phone && !errors.message;
 
   const submit = async () => {
     setTouched(true);
-    if (!isValid) return;
-    if (!propertyId) return;
+    if (!isValid || !propertyId || sending) return;
+    setSending(true);
     try {
-      await InquiryService.create({
-        propertyId,
-        name: name.trim(),
-        email: email.trim(),
-        phone: phone.trim() || undefined,
-        message: message.trim(),
-      });
-      navigation.goBack();
+      if (isAuthenticated) {
+        await InquiryService.create({
+          propertyId,
+          name: name.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          message: message.trim(),
+        });
+        navigation.goBack();
+      } else {
+        // Guests use the public route; the agent replies by email (ADR-0007 Am. 2).
+        await PublicService.guestInquiry(propertyId, {
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          phone: normalizePhone(phone)!,
+          message: message.trim(),
+        });
+        setSentAsGuest(true);
+      }
     } catch {
-
+      // The API client already showed why (limits, closed listing, network).
+    } finally {
+      setSending(false);
     }
   };
+
+  if (sentAsGuest) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.sentWrap} testID="guest-inquiry-sent">
+          <View style={styles.sentIcon}>
+            <Ionicons name="checkmark-circle" size={44} color={colors.success} />
+          </View>
+          <Text style={styles.sentTitle} accessibilityRole="header">
+            Message sent
+          </Text>
+          <Text style={styles.sentBody}>
+            The agent will reply to {email.trim().toLowerCase()}. We also sent you a copy.
+          </Text>
+          <TouchableOpacity
+            style={styles.submitBtn}
+            onPress={() => navigation.goBack()}
+            accessibilityRole="button"
+          >
+            <Text style={styles.submitBtnText}>Back to the listing</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   const inputStyle = (field: string, hasError: boolean) => [
     styles.input,
@@ -71,7 +114,6 @@ const ContactAgentScreen = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backBtn}
@@ -89,24 +131,30 @@ const ContactAgentScreen = () => {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-
           {!!propertyTitle && (
             <View style={styles.propertyBadge}>
               <Ionicons name="home-outline" size={16} color={colors.primary} />
-              <Text style={styles.propertyTitle} numberOfLines={2}>{propertyTitle}</Text>
+              <Text style={styles.propertyTitle} numberOfLines={2}>
+                {propertyTitle}
+              </Text>
             </View>
           )}
 
           <View style={styles.infoBox}>
             <Ionicons name="information-circle-outline" size={18} color={colors.info} />
             <Text style={styles.infoText}>
-              Your inquiry will be sent directly to the listing agent. They typically respond within 24 hours.
+              Your inquiry will be sent directly to the listing agent. They typically respond within
+              24 hours.
             </Text>
           </View>
 
           <Text style={styles.label}>Your Name *</Text>
           <View style={inputStyle('name', !!errors.name)}>
-            <Ionicons name="person-outline" size={18} color={focusedField === 'name' ? colors.primary : colors.textLight} />
+            <Ionicons
+              name="person-outline"
+              size={18}
+              color={focusedField === 'name' ? colors.primary : colors.textLight}
+            />
             <TextInput
               style={styles.inputText}
               value={name}
@@ -126,7 +174,11 @@ const ContactAgentScreen = () => {
 
           <Text style={styles.label}>Email *</Text>
           <View style={inputStyle('email', !!errors.email)}>
-            <Ionicons name="mail-outline" size={18} color={focusedField === 'email' ? colors.primary : colors.textLight} />
+            <Ionicons
+              name="mail-outline"
+              size={18}
+              color={focusedField === 'email' ? colors.primary : colors.textLight}
+            />
             <TextInput
               style={styles.inputText}
               value={email}
@@ -146,20 +198,39 @@ const ContactAgentScreen = () => {
             </View>
           )}
 
-          <Text style={styles.label}>Phone <Text style={styles.optional}>(optional)</Text></Text>
-          <View style={inputStyle('phone', false)}>
-            <Ionicons name="call-outline" size={18} color={focusedField === 'phone' ? colors.primary : colors.textLight} />
+          <Text style={styles.label}>Phone *</Text>
+          <View style={inputStyle('phone', !!errors.phone)}>
+            <Ionicons
+              name="call-outline"
+              size={18}
+              color={focusedField === 'phone' ? colors.primary : colors.textLight}
+            />
             <TextInput
               style={styles.inputText}
               value={phone}
               onChangeText={setPhone}
               placeholder="Phone number"
+              maxLength={20}
+              autoComplete="tel"
+              accessibilityLabel="Phone number, required"
               placeholderTextColor={colors.textLight}
               keyboardType="phone-pad"
               onFocus={() => setFocusedField('phone')}
-              onBlur={() => setFocusedField(null)}
+              onBlur={() => {
+                setFocusedField(null);
+                setPhoneLeft(true);
+              }}
             />
           </View>
+          {/* The button stays disabled until the phone is right, so say why once they leave the field. */}
+          {(touched || (phoneLeft && !!phone.trim())) && !!errors.phone ? (
+            <View style={styles.errorRow}>
+              <Ionicons name="alert-circle-outline" size={14} color={colors.error} />
+              <Text style={styles.errorText}>{errors.phone}</Text>
+            </View>
+          ) : (
+            <Text style={styles.fieldHint}>The agent uses it to call you back.</Text>
+          )}
 
           <Text style={styles.label}>Message *</Text>
           <View style={[inputStyle('message', !!errors.message), styles.textAreaWrap]}>
@@ -184,14 +255,15 @@ const ContactAgentScreen = () => {
           )}
 
           <TouchableOpacity
-            style={[styles.submitBtn, !isValid && styles.submitBtnDisabled]}
+            style={[styles.submitBtn, (!isValid || sending) && styles.submitBtnDisabled]}
             onPress={submit}
-            disabled={!isValid}
+            disabled={!isValid || sending}
+            accessibilityState={{ disabled: !isValid || sending, busy: sending }}
             accessibilityRole="button"
             accessibilityLabel="Send inquiry"
           >
             <Ionicons name="send" size={18} color={colors.white} />
-            <Text style={styles.submitBtnText}>Send Inquiry</Text>
+            <Text style={styles.submitBtnText}>{sending ? 'Sending…' : 'Send Inquiry'}</Text>
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -200,6 +272,27 @@ const ContactAgentScreen = () => {
 };
 
 const styles = StyleSheet.create({
+  sentWrap: {
+    flex: 1,
+    alignItems: 'stretch',
+    justifyContent: 'center',
+    padding: spacing.lg,
+  },
+  sentIcon: { alignItems: 'center', marginBottom: spacing.md },
+  sentTitle: {
+    fontSize: typography.fontSize.xl,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.text,
+    textAlign: 'center',
+  },
+  sentBody: {
+    marginTop: spacing.sm,
+    marginBottom: spacing.lg,
+    fontSize: typography.fontSize.md,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
   safeArea: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',
@@ -279,8 +372,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     letterSpacing: 0.2,
   },
-  optional: {
-    fontWeight: typography.fontWeight.normal,
+  fieldHint: {
+    marginTop: 4,
+    fontSize: typography.fontSize.xs,
     color: colors.textLight,
   },
 

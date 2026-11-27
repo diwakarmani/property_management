@@ -1,5 +1,5 @@
 import React from 'react';
-import { renderHook, waitFor, act } from '@testing-library/react-native';
+import { renderHook, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import MockAdapter from 'axios-mock-adapter';
 import axiosClient from '@/api/client/axiosClient';
@@ -10,7 +10,10 @@ describe('useDiscovery hooks', () => {
 
   const makeWrapper = () => {
     const client = new QueryClient({
-      defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } },
+      defaultOptions: {
+        queries: { retry: false, gcTime: Infinity },
+        mutations: { retry: false, gcTime: Infinity },
+      },
     });
     const Wrapper = ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -38,10 +41,9 @@ describe('useDiscovery hooks', () => {
     });
 
     const { Wrapper } = makeWrapper();
-    const { result } = renderHook(
-      () => useHomeFeedQuery(undefined, 12.9716, 77.5946),
-      { wrapper: Wrapper }
-    );
+    const { result } = renderHook(() => useHomeFeedQuery(undefined, 12.9716, 77.5946), {
+      wrapper: Wrapper,
+    });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(mock.history.get).toHaveLength(1);
@@ -70,7 +72,10 @@ describe('useDiscovery hooks', () => {
     mock.onGet('/api/discovery/home/view-more').reply(200, {
       success: true,
       data: {
-        content: [{ id: 1, title: 'P1' }, { id: 2, title: 'P2' }],
+        content: [
+          { id: 1, title: 'P1' },
+          { id: 2, title: 'P2' },
+        ],
         pageNumber: 0,
         pageSize: 2,
         totalElements: 4,
@@ -84,7 +89,7 @@ describe('useDiscovery hooks', () => {
     const { Wrapper } = makeWrapper();
     const { result } = renderHook(
       () => useViewMoreInfiniteQuery({ category: 'POPULAR' as any, size: 2 }),
-      { wrapper: Wrapper }
+      { wrapper: Wrapper },
     );
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.items).toHaveLength(2);
@@ -107,10 +112,9 @@ describe('useDiscovery hooks', () => {
     });
 
     const { Wrapper } = makeWrapper();
-    const { result } = renderHook(
-      () => useViewMoreInfiniteQuery({ category: 'POPULAR' as any }),
-      { wrapper: Wrapper }
-    );
+    const { result } = renderHook(() => useViewMoreInfiniteQuery({ category: 'POPULAR' as any }), {
+      wrapper: Wrapper,
+    });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.hasNextPage).toBe(false);

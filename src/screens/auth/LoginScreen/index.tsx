@@ -22,28 +22,33 @@ import { loginSchema, otpEmailSchema } from '@/utils/validation/authValidation';
 import { colors, typography, spacing } from '@/theme';
 import Button from '@/components/common/Button';
 import Input from '@/components/common/Input';
+import AuthCloseButton from '@/components/common/AuthCloseButton';
 import type { AppDispatch } from '@/store';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { AuthStackParamList } from '@/navigation/types';
+import { useSheetBottomPadding } from '@/hooks/useSheetBottomPadding';
 
 type LoginScreenNavigationProp = NativeStackNavigationProp<AuthStackParamList, 'Login'>;
-interface Props { navigation: LoginScreenNavigationProp; }
+interface Props {
+  navigation: LoginScreenNavigationProp;
+}
 
 const COUNTRY_CODES = [
-  { code: '+1',   flag: '🇺🇸', label: 'USA / Canada' },
-  { code: '+44',  flag: '🇬🇧', label: 'United Kingdom' },
-  { code: '+61',  flag: '🇦🇺', label: 'Australia' },
-  { code: '+91',  flag: '🇮🇳', label: 'India' },
+  { code: '+1', flag: '🇺🇸', label: 'USA / Canada' },
+  { code: '+44', flag: '🇬🇧', label: 'United Kingdom' },
+  { code: '+61', flag: '🇦🇺', label: 'Australia' },
+  { code: '+91', flag: '🇮🇳', label: 'India' },
   { code: '+971', flag: '🇦🇪', label: 'UAE' },
-  { code: '+65',  flag: '🇸🇬', label: 'Singapore' },
-  { code: '+49',  flag: '🇩🇪', label: 'Germany' },
-  { code: '+33',  flag: '🇫🇷', label: 'France' },
+  { code: '+65', flag: '🇸🇬', label: 'Singapore' },
+  { code: '+49', flag: '🇩🇪', label: 'Germany' },
+  { code: '+33', flag: '🇫🇷', label: 'France' },
 ];
 
 type LoginMode = 'otp' | 'password';
 type OtpInputMode = 'phone' | 'email';
 
 const LoginScreen: React.FC<Props> = ({ navigation }) => {
+  const sheetPad = useSheetBottomPadding(36);
   // Default: OTP mode with phone selected
   const [loginMode, setLoginMode] = useState<LoginMode>('otp');
   const [otpInputMode, setOtpInputMode] = useState<OtpInputMode>('phone');
@@ -112,7 +117,10 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
     try {
       const result = await dispatch(login(data));
       if (!login.fulfilled.match(result)) {
-        Alert.alert('Login Failed', (result.payload as string) || 'Please check your credentials and try again.');
+        Alert.alert(
+          'Login Failed',
+          (result.payload as string) || 'Please check your credentials and try again.',
+        );
       }
     } finally {
       setSubmitting(false);
@@ -192,7 +200,7 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
           activeOpacity={0.7}
         >
           <Text style={phoneStyles.codeText}>
-            {COUNTRY_CODES.find(c => c.code === countryCode)?.flag ?? '🇺🇸'} {countryCode}
+            {COUNTRY_CODES.find((c) => c.code === countryCode)?.flag ?? '🇺🇸'} {countryCode}
           </Text>
           <Ionicons name="chevron-down" size={12} color={colors.textSecondary} />
         </TouchableOpacity>
@@ -202,7 +210,10 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
           placeholder="Enter local number"
           placeholderTextColor={colors.textLight}
           value={localPhone}
-          onChangeText={(t) => { setLocalPhone(t); setPhoneError(''); }}
+          onChangeText={(t) => {
+            setLocalPhone(t);
+            setPhoneError('');
+          }}
           keyboardType="phone-pad"
         />
       </View>
@@ -337,6 +348,7 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
         <Text style={styles.heroTitle}>Welcome Back!</Text>
         <Text style={styles.heroSubtitle}>Sign in to find your perfect home</Text>
       </LinearGradient>
+      <AuthCloseButton navigation={navigation} />
 
       <ScrollView
         style={styles.scroll}
@@ -370,11 +382,11 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
           activeOpacity={1}
           onPress={() => setCodePickerVisible(false)}
         >
-          <View style={phoneStyles.pickerSheet}>
+          <View style={[phoneStyles.pickerSheet, sheetPad]}>
             <Text style={phoneStyles.pickerTitle}>Select Country Code</Text>
             <FlatList
               data={COUNTRY_CODES}
-              keyExtractor={item => item.code}
+              keyExtractor={(item) => item.code}
               renderItem={({ item }) => (
                 <TouchableOpacity
                   style={[
@@ -387,7 +399,7 @@ const LoginScreen: React.FC<Props> = ({ navigation }) => {
                   }}
                 >
                   <Text style={phoneStyles.codeOptionText}>
-                    {item.flag}  {item.code}  {item.label}
+                    {item.flag} {item.code} {item.label}
                   </Text>
                   {item.code === countryCode && (
                     <Ionicons name="checkmark" size={16} color={colors.primary} />

@@ -4,7 +4,11 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import PropertyDetailScreen from '../index';
 import { usePropertyQuery, useRevealContactMutation } from '@/api/hooks/useProperties';
-import { useFavoriteCheckQuery, useAddFavoriteMutation, useRemoveFavoriteMutation } from '@/api/hooks/useFavorites';
+import {
+  useFavoriteCheckQuery,
+  useAddFavoriteMutation,
+  useRemoveFavoriteMutation,
+} from '@/api/hooks/useFavorites';
 import { useRealtorProfileQuery } from '@/api/hooks/useStats';
 
 jest.mock('@react-navigation/native', () => ({
@@ -12,7 +16,7 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
   useFocusEffect: jest.fn(),
 }));
-jest.mock('react-redux', () => ({ useSelector: jest.fn() }));
+jest.mock('react-redux', () => ({ useSelector: jest.fn(), useDispatch: () => jest.fn() }));
 jest.mock('@/api/hooks/useProperties', () => ({
   usePropertyQuery: jest.fn(),
   useRevealContactMutation: jest.fn(),
@@ -42,13 +46,15 @@ jest.mock('react-native-safe-area-context', () => {
 // this decision briefly said the opposite; this file reflects the final answer. The backend
 // mirrors this: PropertyController's /reveal-contact is @PreAuthorize("hasAnyRole('BUYER','REALTOR')"),
 // and createInquiry has no role restriction at all (only a self-inquiry guard).
-describe('PropertyDetailScreen — realtor viewing another realtor\'s listing', () => {
+describe("PropertyDetailScreen — realtor viewing another realtor's listing", () => {
   const navigate = jest.fn();
 
   const mockAuthUser = (overrides: object = {}) => {
-    (useSelector as unknown as jest.Mock).mockImplementation((selector: any) => selector({
-      auth: { user: { roles: ['REALTOR'], ...overrides } },
-    }));
+    (useSelector as unknown as jest.Mock).mockImplementation((selector: any) =>
+      selector({
+        auth: { isAuthenticated: true, user: { roles: ['REALTOR'], ...overrides } },
+      }),
+    );
   };
 
   beforeEach(() => {
@@ -58,7 +64,10 @@ describe('PropertyDetailScreen — realtor viewing another realtor\'s listing', 
     mockAuthUser();
     (useFavoriteCheckQuery as jest.Mock).mockReturnValue({ data: false, isLoading: false });
     (useAddFavoriteMutation as jest.Mock).mockReturnValue({ mutate: jest.fn(), isPending: false });
-    (useRemoveFavoriteMutation as jest.Mock).mockReturnValue({ mutate: jest.fn(), isPending: false });
+    (useRemoveFavoriteMutation as jest.Mock).mockReturnValue({
+      mutate: jest.fn(),
+      isPending: false,
+    });
     (useRealtorProfileQuery as jest.Mock).mockReturnValue({
       data: {
         id: 22,
@@ -67,7 +76,10 @@ describe('PropertyDetailScreen — realtor viewing another realtor\'s listing', 
         totalUserInteractions: 3,
       },
     });
-    (useRevealContactMutation as jest.Mock).mockReturnValue({ mutate: jest.fn(), isPending: false });
+    (useRevealContactMutation as jest.Mock).mockReturnValue({
+      mutate: jest.fn(),
+      isPending: false,
+    });
     (usePropertyQuery as jest.Mock).mockReturnValue({
       data: {
         id: 99,
@@ -94,7 +106,7 @@ describe('PropertyDetailScreen — realtor viewing another realtor\'s listing', 
     });
   });
 
-  it('renders the Send Enquiry button for a realtor-only account viewing another realtor\'s listing', async () => {
+  it("renders the Send Enquiry button for a realtor-only account viewing another realtor's listing", async () => {
     const screen = render(<PropertyDetailScreen />);
     expect(screen.getByText('Send Enquiry')).toBeTruthy();
   });
@@ -106,7 +118,7 @@ describe('PropertyDetailScreen — realtor viewing another realtor\'s listing', 
       expect(navigate).toHaveBeenCalledWith('ContactAgent', {
         propertyId: 99,
         propertyTitle: 'Downtown home',
-      })
+      }),
     );
   });
 
@@ -126,7 +138,7 @@ describe('PropertyDetailScreen — realtor viewing another realtor\'s listing', 
 
   it('shows realtor verification status in the Listed by section', async () => {
     const screen = render(<PropertyDetailScreen />);
-    expect(screen.getByText('Verified Realtor')).toBeTruthy();
+    expect(screen.getByText('Verified Agent')).toBeTruthy();
   });
 
   it('shows realtor connect count from profile', async () => {
@@ -142,7 +154,7 @@ describe('PropertyDetailScreen — realtor viewing another realtor\'s listing', 
         realtorId: 22,
         propertyId: 99,
         propertyTitle: 'Downtown home',
-      })
+      }),
     );
   });
 });

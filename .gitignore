@@ -48,3 +48,6 @@ logs/
 
 # Junk
 n/
+
+# Jest coverage output
+coverage/

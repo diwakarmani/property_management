@@ -8,7 +8,6 @@ import {
   TextInput,
   ActivityIndicator,
   Modal,
-  SafeAreaView,
   Switch,
   Alert,
   RefreshControl,
@@ -16,16 +15,30 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, typography, spacing } from '@/theme';
 import { AdminService } from '@/api/services/admin.service';
-import type { PropertyTypeDTO, PropertySubTypeDTO, PropertyAmenityDTO } from '@/api/types/property.types';
+import type { PropertyTypeDTO, PropertyAmenityDTO } from '@/api/types/property.types';
 
 type Tab = 'types' | 'amenities';
 
-interface TypeForm { name: string; description: string; isActive: boolean; }
-interface SubTypeForm { name: string; description: string; isActive: boolean; }
-interface AmenityForm { name: string; category: string; iconClass: string; isActive: boolean; }
+interface TypeForm {
+  name: string;
+  description: string;
+  isActive: boolean;
+}
+interface SubTypeForm {
+  name: string;
+  description: string;
+  isActive: boolean;
+}
+interface AmenityForm {
+  name: string;
+  category: string;
+  iconClass: string;
+  isActive: boolean;
+}
 
 const EMPTY_TYPE: TypeForm = { name: '', description: '', isActive: true };
 const EMPTY_SUBTYPE: SubTypeForm = { name: '', description: '', isActive: true };
@@ -56,22 +69,21 @@ const PropertyConfigScreen = () => {
 
   const loadData = useCallback((isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
-    Promise.all([
-      AdminService.getPropertyTypesAdmin(),
-      AdminService.getAmenitiesAdmin(),
-    ])
+    Promise.all([AdminService.getPropertyTypesAdmin(), AdminService.getAmenitiesAdmin()])
       .then(([typesRes, amenitiesRes]) => {
         setTypes(typesRes.data.data ?? []);
         setAmenities(amenitiesRes.data.data ?? []);
       })
-      .catch(err => console.error('Failed to load property config', err))
+      .catch((err) => console.error('Failed to load property config', err))
       .finally(() => {
         setLoading(false);
         setRefreshing(false);
       });
   }, []);
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => {
+    loadData();
+  }, []);
 
   const openAddType = () => {
     setEditingType(null);
@@ -81,28 +93,39 @@ const PropertyConfigScreen = () => {
 
   const openEditType = (type: PropertyTypeDTO) => {
     setEditingType(type);
-    setTypeForm({ name: type.name, description: type.description ?? '', isActive: type.isActive ?? true });
+    setTypeForm({
+      name: type.name,
+      description: type.description ?? '',
+      isActive: type.isActive ?? true,
+    });
     setTypeModal(true);
   };
 
   const submitType = () => {
-    if (!typeForm.name.trim()) { Alert.alert('Validation', 'Name is required'); return; }
+    if (!typeForm.name.trim()) {
+      Alert.alert('Validation', 'Name is required');
+      return;
+    }
     setSavingType(true);
-    const dto = { name: typeForm.name.trim(), description: typeForm.description.trim() || undefined, isActive: typeForm.isActive };
+    const dto = {
+      name: typeForm.name.trim(),
+      description: typeForm.description.trim() || undefined,
+      isActive: typeForm.isActive,
+    };
     const call = editingType
       ? AdminService.updatePropertyType(editingType.id, dto)
       : AdminService.createPropertyType(dto);
     call
-      .then(res => {
+      .then((res) => {
         const updated = res.data.data;
-        setTypes(prev =>
+        setTypes((prev) =>
           editingType
-            ? prev.map(t => t.id === editingType.id ? { ...t, ...updated } : t)
-            : [...prev, updated]
+            ? prev.map((t) => (t.id === editingType.id ? { ...t, ...updated } : t))
+            : [...prev, updated],
         );
         setTypeModal(false);
       })
-      .catch(err => Alert.alert('Error', err?.response?.data?.message ?? 'Failed to save'))
+      .catch((err) => Alert.alert('Error', err?.response?.data?.message ?? 'Failed to save'))
       .finally(() => setSavingType(false));
   };
 
@@ -117,11 +140,17 @@ const PropertyConfigScreen = () => {
           style: 'destructive',
           onPress: () => {
             AdminService.deletePropertyType(type.id)
-              .then(() => setTypes(prev => prev.map(t => t.id === type.id ? { ...t, isActive: false } : t)))
-              .catch(err => Alert.alert('Error', err?.response?.data?.message ?? 'Failed to delete'));
+              .then(() =>
+                setTypes((prev) =>
+                  prev.map((t) => (t.id === type.id ? { ...t, isActive: false } : t)),
+                ),
+              )
+              .catch((err) =>
+                Alert.alert('Error', err?.response?.data?.message ?? 'Failed to delete'),
+              );
           },
         },
-      ]
+      ],
     );
   };
 
@@ -159,16 +188,25 @@ const PropertyConfigScreen = () => {
           style: 'destructive',
           onPress: () => {
             AdminService.deleteAmenity(amenity.id)
-              .then(() => setAmenities(prev => prev.map(a => a.id === amenity.id ? { ...a, isActive: false } : a)))
-              .catch(err => Alert.alert('Error', err?.response?.data?.message ?? 'Failed to delete'));
+              .then(() =>
+                setAmenities((prev) =>
+                  prev.map((a) => (a.id === amenity.id ? { ...a, isActive: false } : a)),
+                ),
+              )
+              .catch((err) =>
+                Alert.alert('Error', err?.response?.data?.message ?? 'Failed to delete'),
+              );
           },
         },
-      ]
+      ],
     );
   };
 
   const submitSubType = () => {
-    if (!subTypeForm.name.trim() || !parentTypeId) { Alert.alert('Validation', 'Name is required'); return; }
+    if (!subTypeForm.name.trim() || !parentTypeId) {
+      Alert.alert('Validation', 'Name is required');
+      return;
+    }
     setSavingSubType(true);
     AdminService.createSubType({
       name: subTypeForm.name.trim(),
@@ -176,21 +214,24 @@ const PropertyConfigScreen = () => {
       propertyTypeId: parentTypeId,
       isActive: subTypeForm.isActive,
     })
-      .then(res => {
+      .then((res) => {
         const newSub = res.data.data;
-        setTypes(prev => prev.map(t =>
-          t.id === parentTypeId
-            ? { ...t, subTypes: [...(t.subTypes ?? []), newSub] }
-            : t
-        ));
+        setTypes((prev) =>
+          prev.map((t) =>
+            t.id === parentTypeId ? { ...t, subTypes: [...(t.subTypes ?? []), newSub] } : t,
+          ),
+        );
         setSubTypeModal(false);
       })
-      .catch(err => Alert.alert('Error', err?.response?.data?.message ?? 'Failed to save'))
+      .catch((err) => Alert.alert('Error', err?.response?.data?.message ?? 'Failed to save'))
       .finally(() => setSavingSubType(false));
   };
 
   const submitAmenity = () => {
-    if (!amenityForm.name.trim()) { Alert.alert('Validation', 'Name is required'); return; }
+    if (!amenityForm.name.trim()) {
+      Alert.alert('Validation', 'Name is required');
+      return;
+    }
     setSavingAmenity(true);
     const dto = {
       name: amenityForm.name.trim(),
@@ -202,17 +243,17 @@ const PropertyConfigScreen = () => {
       ? AdminService.updateAmenity(editingAmenity.id, dto)
       : AdminService.createAmenity(dto);
     call
-      .then(res => {
+      .then((res) => {
         const updated = res.data.data;
-        setAmenities(prev =>
+        setAmenities((prev) =>
           editingAmenity
-            ? prev.map(a => a.id === editingAmenity.id ? { ...a, ...updated } : a)
-            : [...prev, updated]
+            ? prev.map((a) => (a.id === editingAmenity.id ? { ...a, ...updated } : a))
+            : [...prev, updated],
         );
         setAmenityForm({ ...EMPTY_AMENITY });
         setAmenityModal(false);
       })
-      .catch(err => Alert.alert('Error', err?.response?.data?.message ?? 'Failed to save'))
+      .catch((err) => Alert.alert('Error', err?.response?.data?.message ?? 'Failed to save'))
       .finally(() => setSavingAmenity(false));
   };
 
@@ -242,13 +283,25 @@ const PropertyConfigScreen = () => {
             <View style={styles.typeInfo}>
               <Text style={styles.typeName}>{item.name}</Text>
               {item.description ? (
-                <Text style={styles.typeDesc} numberOfLines={1}>{item.description}</Text>
+                <Text style={styles.typeDesc} numberOfLines={1}>
+                  {item.description}
+                </Text>
               ) : null}
             </View>
           </View>
           <View style={styles.typeRight}>
-            <View style={[styles.activeBadge, { backgroundColor: item.isActive !== false ? '#27AE6020' : '#E74C3C20' }]}>
-              <Text style={[styles.activeBadgeText, { color: item.isActive !== false ? '#27AE60' : '#E74C3C' }]}>
+            <View
+              style={[
+                styles.activeBadge,
+                { backgroundColor: item.isActive !== false ? '#27AE6020' : '#E74C3C20' },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.activeBadgeText,
+                  { color: item.isActive !== false ? '#27AE60' : '#E74C3C' },
+                ]}
+              >
                 {item.isActive !== false ? 'Active' : 'Inactive'}
               </Text>
             </View>
@@ -285,13 +338,11 @@ const PropertyConfigScreen = () => {
             {(item.subTypes ?? []).length === 0 ? (
               <Text style={styles.noSubText}>No sub-types yet</Text>
             ) : (
-              item.subTypes!.map(sub => (
+              item.subTypes!.map((sub) => (
                 <View key={sub.id} style={styles.subTypeRow}>
                   <Ionicons name="remove-outline" size={14} color={colors.textSecondary} />
                   <Text style={styles.subTypeName}>{sub.name}</Text>
-                  {sub.isActive === false && (
-                    <Text style={styles.inactiveTag}>Inactive</Text>
-                  )}
+                  {sub.isActive === false && <Text style={styles.inactiveTag}>Inactive</Text>}
                 </View>
               ))
             )}
@@ -316,8 +367,18 @@ const PropertyConfigScreen = () => {
           {item.category ? <Text style={styles.amenityCategory}>{item.category}</Text> : null}
         </View>
       </View>
-      <View style={[styles.activeBadge, { backgroundColor: item.isActive !== false ? '#27AE6020' : '#E74C3C20' }]}>
-        <Text style={[styles.activeBadgeText, { color: item.isActive !== false ? '#27AE60' : '#E74C3C' }]}>
+      <View
+        style={[
+          styles.activeBadge,
+          { backgroundColor: item.isActive !== false ? '#27AE6020' : '#E74C3C20' },
+        ]}
+      >
+        <Text
+          style={[
+            styles.activeBadgeText,
+            { color: item.isActive !== false ? '#27AE60' : '#E74C3C' },
+          ]}
+        >
           {item.isActive !== false ? 'Active' : 'Inactive'}
         </Text>
       </View>
@@ -342,7 +403,6 @@ const PropertyConfigScreen = () => {
 
   return (
     <View style={styles.container}>
-
       <View style={styles.tabBar}>
         <TouchableOpacity
           style={[styles.tabBtn, tab === 'types' && styles.tabBtnActive]}
@@ -368,7 +428,7 @@ const PropertyConfigScreen = () => {
         </Text>
         <TouchableOpacity
           style={styles.addBtn}
-          onPress={() => tab === 'types' ? openAddType() : openAddAmenity()}
+          onPress={() => (tab === 'types' ? openAddType() : openAddAmenity())}
         >
           <Ionicons name="add" size={18} color={colors.white} />
           <Text style={styles.addBtnText}>{tab === 'types' ? 'Add Type' : 'Add Amenity'}</Text>
@@ -378,10 +438,12 @@ const PropertyConfigScreen = () => {
       {tab === 'types' ? (
         <FlatList
           data={types}
-          keyExtractor={item => item.id.toString()}
+          keyExtractor={(item) => item.id.toString()}
           renderItem={({ item }) => <TypeRow item={item} />}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} />}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} />
+          }
           ListEmptyComponent={
             <View style={styles.empty}>
               <Ionicons name="layers-outline" size={48} color={colors.textSecondary} />
@@ -392,10 +454,12 @@ const PropertyConfigScreen = () => {
       ) : (
         <FlatList
           data={amenities}
-          keyExtractor={item => item.id.toString()}
+          keyExtractor={(item) => item.id.toString()}
           renderItem={({ item }) => <AmenityRow item={item} />}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} />}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={() => loadData(true)} />
+          }
           ListEmptyComponent={
             <View style={styles.empty}>
               <Ionicons name="sparkles-outline" size={48} color={colors.textSecondary} />
@@ -405,7 +469,12 @@ const PropertyConfigScreen = () => {
         />
       )}
 
-      <Modal visible={typeModal} animationType="slide" transparent onRequestClose={() => setTypeModal(false)}>
+      <Modal
+        visible={typeModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setTypeModal(false)}
+      >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.overlay}
@@ -418,7 +487,9 @@ const PropertyConfigScreen = () => {
             >
               <View style={styles.sheetHandle} />
               <View style={styles.sheetHeader}>
-                <Text style={styles.sheetTitle}>{editingType ? 'Edit Type' : 'Add Property Type'}</Text>
+                <Text style={styles.sheetTitle}>
+                  {editingType ? 'Edit Type' : 'Add Property Type'}
+                </Text>
                 <TouchableOpacity onPress={() => setTypeModal(false)}>
                   <Ionicons name="close" size={24} color={colors.text} />
                 </TouchableOpacity>
@@ -427,14 +498,14 @@ const PropertyConfigScreen = () => {
               <TextInput
                 style={styles.input}
                 value={typeForm.name}
-                onChangeText={v => setTypeForm(f => ({ ...f, name: v }))}
+                onChangeText={(v) => setTypeForm((f) => ({ ...f, name: v }))}
                 placeholder="e.g. Residential"
               />
               <Text style={styles.fieldLabel}>Description</Text>
               <TextInput
                 style={[styles.input, styles.textArea]}
                 value={typeForm.description}
-                onChangeText={v => setTypeForm(f => ({ ...f, description: v }))}
+                onChangeText={(v) => setTypeForm((f) => ({ ...f, description: v }))}
                 placeholder="Optional description"
                 multiline
                 numberOfLines={3}
@@ -443,19 +514,32 @@ const PropertyConfigScreen = () => {
                 <Text style={styles.fieldLabel}>Active</Text>
                 <Switch
                   value={typeForm.isActive}
-                  onValueChange={v => setTypeForm(f => ({ ...f, isActive: v }))}
+                  onValueChange={(v) => setTypeForm((f) => ({ ...f, isActive: v }))}
                   trackColor={{ true: colors.primary }}
                 />
               </View>
-              <TouchableOpacity style={[styles.saveBtn, savingType && styles.saveBtnDisabled]} onPress={submitType} disabled={savingType}>
-                {savingType ? <ActivityIndicator color={colors.white} /> : <Text style={styles.saveBtnText}>Save</Text>}
+              <TouchableOpacity
+                style={[styles.saveBtn, savingType && styles.saveBtnDisabled]}
+                onPress={submitType}
+                disabled={savingType}
+              >
+                {savingType ? (
+                  <ActivityIndicator color={colors.white} />
+                ) : (
+                  <Text style={styles.saveBtnText}>Save</Text>
+                )}
               </TouchableOpacity>
             </ScrollView>
           </SafeAreaView>
         </KeyboardAvoidingView>
       </Modal>
 
-      <Modal visible={subTypeModal} animationType="slide" transparent onRequestClose={() => setSubTypeModal(false)}>
+      <Modal
+        visible={subTypeModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setSubTypeModal(false)}
+      >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.overlay}
@@ -475,21 +559,21 @@ const PropertyConfigScreen = () => {
               </View>
               {parentTypeId && (
                 <Text style={styles.parentLabel}>
-                  Under: {types.find(t => t.id === parentTypeId)?.name}
+                  Under: {types.find((t) => t.id === parentTypeId)?.name}
                 </Text>
               )}
               <Text style={styles.fieldLabel}>Name *</Text>
               <TextInput
                 style={styles.input}
                 value={subTypeForm.name}
-                onChangeText={v => setSubTypeForm(f => ({ ...f, name: v }))}
+                onChangeText={(v) => setSubTypeForm((f) => ({ ...f, name: v }))}
                 placeholder="e.g. Apartment"
               />
               <Text style={styles.fieldLabel}>Description</Text>
               <TextInput
                 style={[styles.input, styles.textArea]}
                 value={subTypeForm.description}
-                onChangeText={v => setSubTypeForm(f => ({ ...f, description: v }))}
+                onChangeText={(v) => setSubTypeForm((f) => ({ ...f, description: v }))}
                 placeholder="Optional description"
                 multiline
                 numberOfLines={3}
@@ -498,19 +582,32 @@ const PropertyConfigScreen = () => {
                 <Text style={styles.fieldLabel}>Active</Text>
                 <Switch
                   value={subTypeForm.isActive}
-                  onValueChange={v => setSubTypeForm(f => ({ ...f, isActive: v }))}
+                  onValueChange={(v) => setSubTypeForm((f) => ({ ...f, isActive: v }))}
                   trackColor={{ true: colors.primary }}
                 />
               </View>
-              <TouchableOpacity style={[styles.saveBtn, savingSubType && styles.saveBtnDisabled]} onPress={submitSubType} disabled={savingSubType}>
-                {savingSubType ? <ActivityIndicator color={colors.white} /> : <Text style={styles.saveBtnText}>Save</Text>}
+              <TouchableOpacity
+                style={[styles.saveBtn, savingSubType && styles.saveBtnDisabled]}
+                onPress={submitSubType}
+                disabled={savingSubType}
+              >
+                {savingSubType ? (
+                  <ActivityIndicator color={colors.white} />
+                ) : (
+                  <Text style={styles.saveBtnText}>Save</Text>
+                )}
               </TouchableOpacity>
             </ScrollView>
           </SafeAreaView>
         </KeyboardAvoidingView>
       </Modal>
 
-      <Modal visible={amenityModal} animationType="slide" transparent onRequestClose={() => setAmenityModal(false)}>
+      <Modal
+        visible={amenityModal}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setAmenityModal(false)}
+      >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.overlay}
@@ -523,7 +620,9 @@ const PropertyConfigScreen = () => {
             >
               <View style={styles.sheetHandle} />
               <View style={styles.sheetHeader}>
-                <Text style={styles.sheetTitle}>{editingAmenity ? 'Edit Amenity' : 'Add Amenity'}</Text>
+                <Text style={styles.sheetTitle}>
+                  {editingAmenity ? 'Edit Amenity' : 'Add Amenity'}
+                </Text>
                 <TouchableOpacity onPress={() => setAmenityModal(false)}>
                   <Ionicons name="close" size={24} color={colors.text} />
                 </TouchableOpacity>
@@ -532,33 +631,41 @@ const PropertyConfigScreen = () => {
               <TextInput
                 style={styles.input}
                 value={amenityForm.name}
-                onChangeText={v => setAmenityForm(f => ({ ...f, name: v }))}
+                onChangeText={(v) => setAmenityForm((f) => ({ ...f, name: v }))}
                 placeholder="e.g. Swimming Pool"
               />
               <Text style={styles.fieldLabel}>Category</Text>
               <TextInput
                 style={styles.input}
                 value={amenityForm.category}
-                onChangeText={v => setAmenityForm(f => ({ ...f, category: v }))}
+                onChangeText={(v) => setAmenityForm((f) => ({ ...f, category: v }))}
                 placeholder="e.g. Outdoor, Indoor, Security"
               />
               <Text style={styles.fieldLabel}>Icon Class</Text>
               <TextInput
                 style={styles.input}
                 value={amenityForm.iconClass}
-                onChangeText={v => setAmenityForm(f => ({ ...f, iconClass: v }))}
+                onChangeText={(v) => setAmenityForm((f) => ({ ...f, iconClass: v }))}
                 placeholder="e.g. fa-swimming-pool (optional)"
               />
               <View style={styles.switchRow}>
                 <Text style={styles.fieldLabel}>Active</Text>
                 <Switch
                   value={amenityForm.isActive}
-                  onValueChange={v => setAmenityForm(f => ({ ...f, isActive: v }))}
+                  onValueChange={(v) => setAmenityForm((f) => ({ ...f, isActive: v }))}
                   trackColor={{ true: colors.primary }}
                 />
               </View>
-              <TouchableOpacity style={[styles.saveBtn, savingAmenity && styles.saveBtnDisabled]} onPress={submitAmenity} disabled={savingAmenity}>
-                {savingAmenity ? <ActivityIndicator color={colors.white} /> : <Text style={styles.saveBtnText}>Save</Text>}
+              <TouchableOpacity
+                style={[styles.saveBtn, savingAmenity && styles.saveBtnDisabled]}
+                onPress={submitAmenity}
+                disabled={savingAmenity}
+              >
+                {savingAmenity ? (
+                  <ActivityIndicator color={colors.white} />
+                ) : (
+                  <Text style={styles.saveBtnText}>Save</Text>
+                )}
               </TouchableOpacity>
             </ScrollView>
           </SafeAreaView>
@@ -591,7 +698,11 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
   },
   tabBtnActive: { borderBottomColor: colors.primary },
-  tabBtnText: { fontSize: typography.fontSize.sm, color: colors.textSecondary, fontWeight: typography.fontWeight.semibold },
+  tabBtnText: {
+    fontSize: typography.fontSize.sm,
+    color: colors.textSecondary,
+    fontWeight: typography.fontWeight.semibold,
+  },
   tabBtnTextActive: { color: colors.primary },
 
   listHeader: {
@@ -601,7 +712,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
-  listHeaderTitle: { fontSize: typography.fontSize.md, fontWeight: typography.fontWeight.semibold, color: colors.text },
+  listHeaderTitle: {
+    fontSize: typography.fontSize.md,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.text,
+  },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -616,7 +731,11 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 3,
   },
-  addBtnText: { color: colors.white, fontSize: typography.fontSize.sm, fontWeight: typography.fontWeight.semibold },
+  addBtnText: {
+    color: colors.white,
+    fontSize: typography.fontSize.sm,
+    fontWeight: typography.fontWeight.semibold,
+  },
 
   list: { padding: spacing.md, gap: spacing.sm },
   empty: { alignItems: 'center', paddingVertical: spacing.xl, gap: spacing.md },
@@ -642,7 +761,11 @@ const styles = StyleSheet.create({
   },
   typeLeft: { flexDirection: 'row', alignItems: 'center', flex: 1, gap: spacing.sm },
   typeInfo: { flex: 1 },
-  typeName: { fontSize: typography.fontSize.md, fontWeight: typography.fontWeight.semibold, color: colors.text },
+  typeName: {
+    fontSize: typography.fontSize.md,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.text,
+  },
   typeDesc: { fontSize: typography.fontSize.sm, color: colors.textSecondary, marginTop: 2 },
   typeRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   activeBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
@@ -672,7 +795,11 @@ const styles = StyleSheet.create({
   },
   subTypeName: { fontSize: typography.fontSize.sm, color: colors.text, flex: 1 },
   inactiveTag: { fontSize: 10, color: colors.error, fontWeight: typography.fontWeight.semibold },
-  noSubText: { fontSize: typography.fontSize.sm, color: colors.textSecondary, paddingVertical: spacing.sm },
+  noSubText: {
+    fontSize: typography.fontSize.sm,
+    color: colors.textSecondary,
+    paddingVertical: spacing.sm,
+  },
   addSubBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -680,7 +807,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     marginTop: spacing.xs,
   },
-  addSubBtnText: { fontSize: typography.fontSize.sm, color: colors.primary, fontWeight: typography.fontWeight.semibold },
+  addSubBtnText: {
+    fontSize: typography.fontSize.sm,
+    color: colors.primary,
+    fontWeight: typography.fontWeight.semibold,
+  },
 
   amenityRow: {
     flexDirection: 'row',
@@ -706,7 +837,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  amenityName: { fontSize: typography.fontSize.md, fontWeight: typography.fontWeight.semibold, color: colors.text },
+  amenityName: {
+    fontSize: typography.fontSize.md,
+    fontWeight: typography.fontWeight.semibold,
+    color: colors.text,
+  },
   amenityCategory: { fontSize: typography.fontSize.sm, color: colors.textSecondary, marginTop: 2 },
 
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
@@ -730,8 +865,16 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sheetTitle: { fontSize: typography.fontSize.xl, fontWeight: typography.fontWeight.bold, color: colors.text },
-  parentLabel: { fontSize: typography.fontSize.sm, color: colors.textSecondary, marginTop: -spacing.xs },
+  sheetTitle: {
+    fontSize: typography.fontSize.xl,
+    fontWeight: typography.fontWeight.bold,
+    color: colors.text,
+  },
+  parentLabel: {
+    fontSize: typography.fontSize.sm,
+    color: colors.textSecondary,
+    marginTop: -spacing.xs,
+  },
   fieldLabel: {
     fontSize: typography.fontSize.sm,
     fontWeight: typography.fontWeight.semibold,
@@ -750,7 +893,12 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   textArea: { height: 88, textAlignVertical: 'top', paddingTop: spacing.sm },
-  switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing.xs },
+  switchRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: spacing.xs,
+  },
   saveBtn: {
     backgroundColor: colors.primary,
     height: 52,
@@ -765,7 +913,11 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   saveBtnDisabled: { opacity: 0.6 },
-  saveBtnText: { color: colors.white, fontWeight: typography.fontWeight.bold, fontSize: typography.fontSize.md },
+  saveBtnText: {
+    color: colors.white,
+    fontWeight: typography.fontWeight.bold,
+    fontSize: typography.fontSize.md,
+  },
 });
 
 export default PropertyConfigScreen;

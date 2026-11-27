@@ -27,7 +27,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { AppDispatch, RootState } from '@/store';
 import type { City } from '@/api/types/location.type';
 
-const LocationSelectionScreen = ({ navigation }: any) => {
+const LocationSelectionScreen = ({ navigation, route }: any) => {
   const dispatch = useDispatch<AppDispatch>();
   const {
     cities,
@@ -41,7 +41,13 @@ const LocationSelectionScreen = ({ navigation }: any) => {
 
   const [showCityPicker, setShowCityPicker] = useState(false);
   const [capturing, setCapturing] = useState(false);
-  const isReselect = navigation.canGoBack();
+  // As the first-city gate it sits over MainApp and closes itself once a city is confirmed
+  // (ADR-0010 Am. 3); opened from the header it is an ordinary screen with a back button.
+  const isReselect = route?.name !== 'LocationSetup';
+  const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
+  const closeIfReselect = () => {
+    if (isReselect && navigation.canGoBack()) navigation.goBack();
+  };
 
   useEffect(() => {
     dispatch(fetchCities());
@@ -69,8 +75,7 @@ const LocationSelectionScreen = ({ navigation }: any) => {
   const handleConfirm = () => {
     if (!selectedCity) return;
     dispatch(confirmLocation());
-
-    if (navigation.canGoBack()) navigation.goBack();
+    closeIfReselect();
   };
 
   const handleNearMe = async () => {
@@ -80,7 +85,7 @@ const LocationSelectionScreen = ({ navigation }: any) => {
       if (status !== 'granted') {
         Alert.alert(
           'Location permission needed',
-          'Enable location access to find properties near you, or pick a city instead.'
+          'Enable location access to find properties near you, or pick a city instead.',
         );
         return;
       }
@@ -91,15 +96,12 @@ const LocationSelectionScreen = ({ navigation }: any) => {
         setNearMe({
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
-        })
+        }),
       );
       dispatch(confirmLocation());
-      if (navigation.canGoBack()) navigation.goBack();
+      closeIfReselect();
     } catch {
-      Alert.alert(
-        'Could not get your location',
-        'Please try again, or pick a city instead.'
-      );
+      Alert.alert('Could not get your location', 'Please try again, or pick a city instead.');
     } finally {
       setCapturing(false);
     }
@@ -112,12 +114,10 @@ const LocationSelectionScreen = ({ navigation }: any) => {
     ]);
   };
 
-  const isLocalitySelected = (id: number) =>
-    selectedLocalities.some((l) => l.id === id);
+  const isLocalitySelected = (id: number) => selectedLocalities.some((l) => l.id === id);
 
   return (
     <SafeAreaView style={styles.safeArea}>
-
       <View style={styles.header}>
         {isReselect ? (
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBtn}>
@@ -127,7 +127,7 @@ const LocationSelectionScreen = ({ navigation }: any) => {
           <View style={styles.headerSpacer} />
         )}
         <Text style={styles.headerTitle}>Choose location</Text>
-        {isReselect ? (
+        {isReselect || !isAuthenticated ? (
           <View style={styles.headerSpacer} />
         ) : (
           <TouchableOpacity onPress={handleLogout} style={styles.headerBtn}>
@@ -182,10 +182,7 @@ const LocationSelectionScreen = ({ navigation }: any) => {
             </TouchableOpacity>
           </View>
         )}
-        <TouchableOpacity
-          style={styles.selector}
-          onPress={() => setShowCityPicker((v) => !v)}
-        >
+        <TouchableOpacity style={styles.selector} onPress={() => setShowCityPicker((v) => !v)}>
           <Text style={[styles.selectorText, !selectedCity && styles.placeholder]}>
             {selectedCity ? selectedCity.name : 'Select a city'}
           </Text>
@@ -212,11 +209,7 @@ const LocationSelectionScreen = ({ navigation }: any) => {
                   style={styles.dropdownItem}
                   onPress={() => handleCitySelect(city)}
                 >
-                  <Ionicons
-                    name="business-outline"
-                    size={18}
-                    color={colors.textSecondary}
-                  />
+                  <Ionicons name="business-outline" size={18} color={colors.textSecondary} />
                   <View style={styles.dropdownItemTextWrap}>
                     <Text style={styles.dropdownItemText}>{city.name}</Text>
                     <Text style={styles.dropdownItemSubtext}>{city.stateName}</Text>
@@ -250,8 +243,7 @@ const LocationSelectionScreen = ({ navigation }: any) => {
               <View style={styles.chipWrap}>
                 {localities.map((loc) => {
                   const selected = isLocalitySelected(loc.id);
-                  const atLimit =
-                    !selected && selectedLocalities.length >= MAX_LOCALITIES;
+                  const atLimit = !selected && selectedLocalities.length >= MAX_LOCALITIES;
                   return (
                     <TouchableOpacity
                       key={loc.id}
@@ -299,11 +291,7 @@ const LocationSelectionScreen = ({ navigation }: any) => {
           </View>
         )}
 
-        <Button
-          onPress={handleConfirm}
-          disabled={!selectedCity}
-          style={styles.confirmButton}
-        >
+        <Button onPress={handleConfirm} disabled={!selectedCity} style={styles.confirmButton}>
           {isReselect ? 'Update location' : 'Continue'}
         </Button>
       </ScrollView>
@@ -329,10 +317,12 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   headerBtn: {
-    width: 38, height: 38,
+    width: 38,
+    height: 38,
     borderRadius: 10,
     backgroundColor: colors.backgroundSecondary,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerSpacer: {
     width: 38,
@@ -424,7 +414,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     backgroundColor: colors.surface,
   },
-  selectorText: { fontSize: typography.fontSize.md, color: colors.text, fontWeight: typography.fontWeight.medium },
+  selectorText: {
+    fontSize: typography.fontSize.md,
+    color: colors.text,
+    fontWeight: typography.fontWeight.medium,
+  },
   placeholder: { color: colors.textLight },
   errorCard: {
     flexDirection: 'row',
@@ -475,7 +469,11 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.borderLight,
   },
   dropdownItemTextWrap: { flex: 1 },
-  dropdownItemText: { fontSize: typography.fontSize.md, color: colors.text, fontWeight: typography.fontWeight.medium },
+  dropdownItemText: {
+    fontSize: typography.fontSize.md,
+    color: colors.text,
+    fontWeight: typography.fontWeight.medium,
+  },
   dropdownItemSubtext: {
     fontSize: typography.fontSize.xs,
     color: colors.textSecondary,
@@ -511,7 +509,11 @@ const styles = StyleSheet.create({
   },
   chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipDisabled: { opacity: 0.4 },
-  chipText: { fontSize: typography.fontSize.sm, color: colors.text, fontWeight: typography.fontWeight.medium },
+  chipText: {
+    fontSize: typography.fontSize.sm,
+    color: colors.text,
+    fontWeight: typography.fontWeight.medium,
+  },
   chipTextSelected: { color: colors.white, fontWeight: typography.fontWeight.bold },
   chipTextDisabled: { color: colors.textSecondary },
 

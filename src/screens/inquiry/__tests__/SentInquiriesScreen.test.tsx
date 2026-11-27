@@ -3,6 +3,8 @@ import { render, waitFor, fireEvent } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import MockAdapter from 'axios-mock-adapter';
 import axiosClient from '@/api/client/axiosClient';
+import { samples } from '@/api/contract/samples';
+import { sampleErrors } from '@/api/contract/validateSample';
 import SentInquiriesScreen from '../SentInquiriesScreen';
 
 let mockAxios: MockAdapter;
@@ -48,10 +50,12 @@ const inquiry2 = {
   createdAt: '2026-06-10T14:30:00Z',
 };
 
-const makeSentResponse = (content: typeof inquiry1[]) => ({
-  success: true,
-  data: { content, totalElements: content.length, totalPages: 1, page: 0, size: 50 },
-});
+const makeSentResponse = (content: (typeof inquiry1)[]) => {
+  const data = { ...samples.inquiryPage, content, totalElements: content.length };
+  // The mock must be something the backend could send (ADR-0011).
+  expect(sampleErrors('PageResponseInquiryDTO', data)).toEqual([]);
+  return { success: true, data };
+};
 
 describe('SentInquiriesScreen — Bug 37', () => {
   beforeEach(() => {
@@ -70,7 +74,9 @@ describe('SentInquiriesScreen — Bug 37', () => {
     expect(screen.getByText('Downtown Loft')).toBeTruthy();
     expect(screen.getByText('Pending')).toBeTruthy();
     expect(screen.getByText('Contacted')).toBeTruthy();
-    expect(screen.getByText('I am very interested in this property. Please get in touch.')).toBeTruthy();
+    expect(
+      screen.getByText('I am very interested in this property. Please get in touch.'),
+    ).toBeTruthy();
     expect(screen.getByText('Is this still available?')).toBeTruthy();
   });
 
@@ -88,11 +94,7 @@ describe('SentInquiriesScreen — Bug 37', () => {
 
     const screen = render(<SentInquiriesScreen />, { wrapper: makeWrapper() });
 
-    await waitFor(() =>
-      expect(
-        screen.getByText(/haven't sent any inquiries yet/i)
-      ).toBeTruthy()
-    );
+    await waitFor(() => expect(screen.getByText(/haven't sent any inquiries yet/i)).toBeTruthy());
   });
 
   it('tapping a property row navigates to PropertyDetail with the correct id', async () => {
@@ -129,8 +131,8 @@ describe('SentInquiriesScreen — Bug 37', () => {
     await waitFor(() =>
       expect(
         screen.getByText('Internal server error') ||
-        screen.getByText('Could not load your inquiries.')
-      ).toBeTruthy()
+          screen.getByText('Could not load your inquiries.'),
+      ).toBeTruthy(),
     );
   });
 });

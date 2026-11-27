@@ -1,0 +1,108 @@
+# Required on every PR and push to main (ADR-0013). Keep job names stable: branch protection refers to them.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * *" # nightly: upstream API drift
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The backend's contract on its main branch (ADR-0011). Public repo, no token needed.
+  UPSTREAM_SPEC_URL: https://raw.githubusercontent.com/diwakarmani/champions/main/contracts/openapi.json
+
+jobs:
+  checks:
+    name: Checks
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # format check compares with the base branch
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Types
+        run: npm run typecheck
+      - name: Lint (errors fail; warnings may only go down)
+        run: npm run lint
+      - name: Format (changed files)
+        env:
+          BASE: origin/${{ github.base_ref || 'main' }}
+        run: |
+          git fetch origin "${{ github.base_ref || 'main' }}" --force
+          npm run format:check
+      - name: API contract (generated types; upstream drift warns)
+        run: npm run api:check
+      - name: Unit tests and coverage floor
+        run: npm run test:ci
+      - name: Bundle iOS and Android
+        run: |
+          npx expo export --platform ios --output-dir dist/ios
+          npx expo export --platform android --output-dir dist/android
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-coverage
+          path: coverage
+          retention-days: 14
+
+  upstream-api-drift:
+    name: Upstream API drift
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vendored spec equals the backend's main
+        run: |
+          curl -fsSL "$UPSTREAM_SPEC_URL" -o /tmp/upstream.json
+          diff -q contracts/openapi.json /tmp/upstream.json
+
+  secret-scan:
+    name: Secret scan
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source=/repo --redact --no-banner --log-opts="--all"
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
+  codeql:
+    name: CodeQL
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/analyze@v3

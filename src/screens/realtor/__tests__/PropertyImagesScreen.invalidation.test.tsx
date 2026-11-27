@@ -1,6 +1,5 @@
 import React from 'react';
 import { fireEvent, render, waitFor, act } from '@testing-library/react-native';
-import * as ImagePicker from 'expo-image-picker';
 import PropertyImagesScreen from '../PropertyImagesScreen';
 import { PropertyService } from '@/api/services/property.service';
 import { UploadService } from '@/api/services/upload.service';
@@ -8,9 +7,9 @@ import { queryClient, queryKeys } from '@/api/queryClient';
 
 jest.mock('@/api/services/property.service', () => ({
   PropertyService: {
-    getImages:       jest.fn(),
-    addImage:        jest.fn(),
-    deleteImage:     jest.fn(),
+    getImages: jest.fn(),
+    addImage: jest.fn(),
+    deleteImage: jest.fn(),
     setPrimaryImage: jest.fn(),
   },
 }));
@@ -27,8 +26,8 @@ jest.mock('expo-image-picker', () => ({
 
 jest.mock('@/api/queryClient', () => ({
   queryClient: { invalidateQueries: jest.fn() },
-  queryKeys:   { property: (id: number) => ['property', id] },
-  STALE_TIME:  {},
+  queryKeys: { property: (id: number) => ['property', id], myListings: ['myListings'] },
+  STALE_TIME: {},
 }));
 
 const PROPERTY_ID = 42;
@@ -51,9 +50,11 @@ describe('PropertyImagesScreen query invalidation (Bug 33)', () => {
       canceled: false,
       assets: [{ uri: 'file:///new-image.jpg' }],
     });
-    (UploadService.uploadImage as jest.Mock).mockResolvedValue(res('https://cdn.example.com/new.jpg'));
+    (UploadService.uploadImage as jest.Mock).mockResolvedValue(
+      res('https://cdn.example.com/new.jpg'),
+    );
     (PropertyService.addImage as jest.Mock).mockResolvedValue(
-      res({ id: 2, imageUrl: 'https://cdn.example.com/new.jpg', isPrimary: false })
+      res({ id: 2, imageUrl: 'https://cdn.example.com/new.jpg', isPrimary: false }),
     );
 
     const screen = render(<PropertyImagesScreen navigation={nav} route={route} />);
@@ -70,30 +71,27 @@ describe('PropertyImagesScreen query invalidation (Bug 33)', () => {
   });
 
   it('invalidates property query after an image is deleted', async () => {
+    const { Alert } = require('react-native');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
+    (PropertyService.deleteImage as jest.Mock).mockResolvedValue(res(null));
     const screen = render(<PropertyImagesScreen navigation={nav} route={route} />);
-    await waitFor(() => expect(screen.queryAllByLabelText('Delete image').length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByLabelText('Delete image').length).toBeGreaterThan(0));
 
+    fireEvent.press(screen.getAllByLabelText('Delete image')[0]);
+
+    const deleteCall = alert.mock.calls.find(([title]) => title === 'Delete Image');
+    expect(deleteCall).toBeDefined();
+    const deleteAction = (deleteCall![2] as any[]).find((btn) => btn.style === 'destructive');
     await act(async () => {
-      fireEvent.press(screen.getAllByLabelText('Delete image')[0]);
+      deleteAction.onPress();
     });
 
-    const { Alert } = require('react-native');
-    const deleteCall = Alert.alert.mock?.calls?.find(
-      ([title]: string[]) => title === 'Delete Image'
+    expect(PropertyService.deleteImage).toHaveBeenCalledWith(PROPERTY_ID, existingImage.id);
+    await waitFor(() =>
+      expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
+        queryKey: queryKeys.property(PROPERTY_ID),
+      }),
     );
-    if (deleteCall) {
-      (PropertyService.deleteImage as jest.Mock).mockResolvedValue(res(null));
-      const deleteAction = deleteCall[2]?.find((btn: any) => btn.style === 'destructive');
-      await act(async () => { deleteAction?.onPress?.(); });
-    }
-
-    if ((PropertyService.deleteImage as jest.Mock).mock.calls.length > 0) {
-      await waitFor(() =>
-        expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
-          queryKey: queryKeys.property(PROPERTY_ID),
-        })
-      );
-    }
   });
 
   it('invalidates property query after primary image is changed', async () => {
@@ -111,7 +109,7 @@ describe('PropertyImagesScreen query invalidation (Bug 33)', () => {
     await waitFor(() =>
       expect(queryClient.invalidateQueries).toHaveBeenCalledWith({
         queryKey: queryKeys.property(PROPERTY_ID),
-      })
+      }),
     );
   });
 });

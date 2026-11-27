@@ -17,6 +17,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { colors, typography, spacing } from '@/theme';
 import { UserService, type UserAddressDTO } from '@/api/services/user.service';
+import type { TextInputInstance } from 'react-native';
 
 const ADDRESS_TYPES = ['HOME', 'WORK', 'OTHER'];
 
@@ -46,24 +47,26 @@ const AddressesScreen = ({ navigation }: any) => {
   const [focusedField, setFocusedField] = useState<string | null>(null);
 
   // Field refs for sequential keyboard navigation
-  const line1Ref = useRef<TextInput>(null);
-  const line2Ref = useRef<TextInput>(null);
-  const cityRef = useRef<TextInput>(null);
-  const stateRef = useRef<TextInput>(null);
-  const countryRef = useRef<TextInput>(null);
-  const postalRef = useRef<TextInput>(null);
+  const line1Ref = useRef<TextInputInstance>(null);
+  const line2Ref = useRef<TextInputInstance>(null);
+  const cityRef = useRef<TextInputInstance>(null);
+  const stateRef = useRef<TextInputInstance>(null);
+  const countryRef = useRef<TextInputInstance>(null);
+  const postalRef = useRef<TextInputInstance>(null);
 
   const loadAddresses = () => {
     UserService.getMe()
-      .then(res => setAddresses(res.data.data?.addresses ?? []))
-      .catch(err => console.error('Failed to load addresses', err))
+      .then((res) => setAddresses(res.data.data?.addresses ?? []))
+      .catch((err) => console.error('Failed to load addresses', err))
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { loadAddresses(); }, []);
+  useEffect(() => {
+    loadAddresses();
+  }, []);
 
   const set = (key: keyof typeof form) => (val: string) =>
-    setForm(prev => ({ ...prev, [key]: val }));
+    setForm((prev) => ({ ...prev, [key]: val }));
 
   const closeModal = () => {
     Keyboard.dismiss();
@@ -72,20 +75,35 @@ const AddressesScreen = ({ navigation }: any) => {
   };
 
   const handleAdd = () => {
-    if (!form.addressLine1.trim()) { Alert.alert('Required', 'Address line 1 is required'); return; }
-    if (!form.city.trim()) { Alert.alert('Required', 'City is required'); return; }
-    if (!form.state.trim()) { Alert.alert('Required', 'State is required'); return; }
-    if (!form.country.trim()) { Alert.alert('Required', 'Country is required'); return; }
-    if (!form.postalCode.trim()) { Alert.alert('Required', 'Postal code is required'); return; }
+    if (!form.addressLine1.trim()) {
+      Alert.alert('Required', 'Address line 1 is required');
+      return;
+    }
+    if (!form.city.trim()) {
+      Alert.alert('Required', 'City is required');
+      return;
+    }
+    if (!form.state.trim()) {
+      Alert.alert('Required', 'State is required');
+      return;
+    }
+    if (!form.country.trim()) {
+      Alert.alert('Required', 'Country is required');
+      return;
+    }
+    if (!form.postalCode.trim()) {
+      Alert.alert('Required', 'Postal code is required');
+      return;
+    }
 
     Keyboard.dismiss();
     setSubmitting(true);
     UserService.addAddress(form)
-      .then(res => {
-        setAddresses(prev => [...prev, res.data.data]);
+      .then((res) => {
+        setAddresses((prev) => [...prev, res.data.data]);
         closeModal();
       })
-      .catch(err => {
+      .catch((err) => {
         const msg = err?.response?.data?.message ?? 'Failed to add address';
         Alert.alert('Error', msg);
       })
@@ -93,25 +111,21 @@ const AddressesScreen = ({ navigation }: any) => {
   };
 
   const handleDelete = (address: UserAddressDTO) => {
-    Alert.alert(
-      'Delete Address',
-      `Delete address at ${address.addressLine1}, ${address.city}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            UserService.deleteAddress(address.id!)
-              .then(() => setAddresses(prev => prev.filter(a => a.id !== address.id)))
-              .catch(err => {
-                const msg = err?.response?.data?.message ?? 'Failed to delete address';
-                Alert.alert('Error', msg);
-              });
-          },
+    Alert.alert('Delete Address', `Delete address at ${address.addressLine1}, ${address.city}?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          UserService.deleteAddress(address.id!)
+            .then(() => setAddresses((prev) => prev.filter((a) => a.id !== address.id)))
+            .catch((err) => {
+              const msg = err?.response?.data?.message ?? 'Failed to delete address';
+              Alert.alert('Error', msg);
+            });
         },
-      ]
-    );
+      },
+    ]);
   };
 
   if (loading) {
@@ -130,7 +144,6 @@ const AddressesScreen = ({ navigation }: any) => {
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.list}>
-
         <View style={styles.backRow}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
             <Ionicons name="chevron-back" size={18} color={colors.primary} />
@@ -154,7 +167,7 @@ const AddressesScreen = ({ navigation }: any) => {
             </TouchableOpacity>
           </View>
         ) : (
-          addresses.map(addr => (
+          addresses.map((addr) => (
             <View key={addr.id} style={styles.card}>
               <View style={styles.cardIconWrap}>
                 <Ionicons
@@ -170,7 +183,9 @@ const AddressesScreen = ({ navigation }: any) => {
                   </View>
                 </View>
                 <Text style={styles.addressLine1}>{addr.addressLine1}</Text>
-                {addr.addressLine2 ? <Text style={styles.addressLine2}>{addr.addressLine2}</Text> : null}
+                {addr.addressLine2 ? (
+                  <Text style={styles.addressLine2}>{addr.addressLine2}</Text>
+                ) : null}
                 <Text style={styles.addressLine2}>
                   {addr.city}, {addr.state} {addr.postalCode}
                 </Text>
@@ -184,12 +199,7 @@ const AddressesScreen = ({ navigation }: any) => {
         )}
       </ScrollView>
 
-      <Modal
-        visible={showModal}
-        animationType="slide"
-        transparent
-        onRequestClose={closeModal}
-      >
+      <Modal visible={showModal} animationType="slide" transparent onRequestClose={closeModal}>
         {/*
           Overlay: semi-transparent backdrop. Tapping the backdrop area (above the sheet)
           dismisses the keyboard. No KAV here — KAV wrapping the overlay was causing the
@@ -228,7 +238,7 @@ const AddressesScreen = ({ navigation }: any) => {
             >
               <Text style={styles.fieldLabel}>Address Type</Text>
               <View style={styles.chipRow}>
-                {ADDRESS_TYPES.map(t => (
+                {ADDRESS_TYPES.map((t) => (
                   <TouchableOpacity
                     key={t}
                     style={[styles.chip, form.addressType === t && styles.chipActive]}
@@ -239,7 +249,9 @@ const AddressesScreen = ({ navigation }: any) => {
                       size={14}
                       color={form.addressType === t ? colors.white : colors.textSecondary}
                     />
-                    <Text style={[styles.chipText, form.addressType === t && styles.chipTextActive]}>
+                    <Text
+                      style={[styles.chipText, form.addressType === t && styles.chipTextActive]}
+                    >
                       {t}
                     </Text>
                   </TouchableOpacity>
@@ -590,7 +602,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: typography.fontSize.sm, color: colors.textSecondary, fontWeight: typography.fontWeight.medium },
+  chipText: {
+    fontSize: typography.fontSize.sm,
+    color: colors.textSecondary,
+    fontWeight: typography.fontWeight.medium,
+  },
   chipTextActive: { color: colors.white, fontWeight: typography.fontWeight.bold },
 
   primaryBtn: {
