@@ -22,14 +22,14 @@ export type RootStackParamList = {
   AgentApplication: undefined;
   PropertyDetail: { propertyId?: number; id?: number } | undefined;
   RealtorProfile: { realtorId: number; propertyId?: number; propertyTitle?: string };
-  ContactAgent: { propertyId: number; propertyTitle?: string };
+  ContactAgent: { propertyId: number; propertyTitle?: string; ownerNote?: boolean };
 };
 
 export type HomeStackParamList = {
   HomeMain: undefined;
   ViewMore: { category?: string } | undefined;
   PropertyDetail: { propertyId?: number; id?: number } | undefined;
-  ContactAgent: { propertyId: number; propertyTitle?: string };
+  ContactAgent: { propertyId: number; propertyTitle?: string; ownerNote?: boolean };
   RealtorProfile: { realtorId: number; propertyId?: number; propertyTitle?: string };
 };
 
@@ -37,7 +37,7 @@ export type FavoritesStackParamList = {
   FavoritesMain: undefined;
   CompareProperties: { ids: number[] };
   PropertyDetail: { propertyId?: number; id?: number } | undefined;
-  ContactAgent: { propertyId: number; propertyTitle?: string };
+  ContactAgent: { propertyId: number; propertyTitle?: string; ownerNote?: boolean };
   RealtorProfile: { realtorId: number; propertyId?: number; propertyTitle?: string };
   RateRealtor: { realtorId: number; realtorName?: string; propertyId?: number };
 };
@@ -80,6 +80,6 @@ export type ProfileStackParamList = {
   DeleteAccount: undefined;
   RateRealtor: { realtorId: number; realtorName?: string; propertyId?: number };
   PropertyDetail: { propertyId?: number; id?: number } | undefined;
-  ContactAgent: { propertyId: number; propertyTitle?: string };
+  ContactAgent: { propertyId: number; propertyTitle?: string; ownerNote?: boolean };
   RealtorProfile: { realtorId: number; propertyId?: number; propertyTitle?: string };
 };

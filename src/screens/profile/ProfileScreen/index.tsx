@@ -1,4 +1,5 @@
 import React, { useCallback, useRef } from 'react';
+import { hasBuyerRole } from '@/utils/rbac/permissions';
 import {
   View,
   Text,
@@ -114,7 +115,7 @@ const ProfileScreen = ({ navigation }: any) => {
   const initials =
     [user?.firstName?.[0], user?.lastName?.[0]].filter(Boolean).join('').toUpperCase() || '?';
 
-  const isBuyer = user?.roles?.includes('BUYER') ?? false;
+  const isBuyer = hasBuyerRole(user?.roles);
   const canApplyAsAgent =
     isBuyer && !user?.roles?.includes('REALTOR') && !user?.roles?.includes('SUPER_ADMIN');
   const isMultiRole = getAvailableRoles(user?.roles).length > 1;

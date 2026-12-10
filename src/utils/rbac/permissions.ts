@@ -36,8 +36,9 @@ export const ROLE_PERMISSIONS = {
   [ROLES.BUYER]: [PERMISSIONS.VIEW_PROPERTIES, PERMISSIONS.SAVE_FAVORITES],
 };
 
-// SELLER is retired (ADR-0003): it grants nothing, so it does not take anyone out of the
-// buyer experience.
+// SELLER is retired (ADR-0003). Old accounts that hold only that role are home buyers: not every
+// one was given BUYER, and without it the whole app answered "Access Restricted" (Amendment 2).
+export const BUYER_ROLES: string[] = [ROLES.BUYER, 'SELLER'];
 const NON_BUYER_APP_ROLES = [ROLES.SUPER_ADMIN, ROLES.REALTOR];
 
 // Bug 11: a dual-role account (e.g. BUYER + REALTOR) can hold the BUYER role without the
@@ -47,7 +48,7 @@ const NON_BUYER_APP_ROLES = [ROLES.SUPER_ADMIN, ROLES.REALTOR];
 // happens to be browsing in agent mode. Use this for that class of check; use
 // isBuyerExperience for UI that should only show in the dedicated buyer app-mode (e.g. Favorites).
 export const hasBuyerRole = (userRoles: string[] | undefined | null): boolean =>
-  (userRoles ?? []).includes(ROLES.BUYER);
+  (userRoles ?? []).some((role) => BUYER_ROLES.includes(role));
 
 // Product decision (2026-07-12): realtors may contact/message other realtors (and any other
 // listing owner) — e.g. co-brokerage, referrals, professional inquiries — not just buyers.
@@ -56,7 +57,7 @@ export const hasBuyerRole = (userRoles: string[] | undefined | null): boolean =>
 // realtors, so don't reuse this for that.
 export const canContactPropertyOwner = (userRoles: string[] | undefined | null): boolean => {
   const roles = userRoles ?? [];
-  return roles.includes(ROLES.BUYER) || roles.includes(ROLES.REALTOR);
+  return hasBuyerRole(roles) || roles.includes(ROLES.REALTOR);
 };
 
 export const isBuyerExperience = (
@@ -64,7 +65,7 @@ export const isBuyerExperience = (
   activeRole?: string | null,
 ): boolean => {
   const roles = userRoles ?? [];
-  if (!roles.includes(ROLES.BUYER)) return false;
+  if (!hasBuyerRole(roles)) return false;
 
   if (activeRole === 'buyer') return true;
 

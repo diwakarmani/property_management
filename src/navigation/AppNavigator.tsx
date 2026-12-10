@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
+import { BUYER_ROLES } from '@/utils/rbac/permissions';
 import { AppState } from 'react-native';
 import { NavigationContainer, LinkingOptions } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
@@ -91,7 +92,7 @@ const MainAppScreen = () => {
     case 'buyer':
     default:
       return (
-        <ProtectedRoute requiredRoles={isAuthenticated ? ['BUYER'] : undefined}>
+        <ProtectedRoute requiredRoles={isAuthenticated ? BUYER_ROLES : undefined}>
           <MainTabNavigator />
         </ProtectedRoute>
       );

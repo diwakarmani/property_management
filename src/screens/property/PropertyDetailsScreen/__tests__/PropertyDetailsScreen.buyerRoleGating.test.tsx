@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
+import { fireEvent, render } from '@testing-library/react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import PropertyDetailScreen from '../index';
@@ -104,8 +104,16 @@ describe('PropertyDetailScreen — buyer-role gating for dual-role accounts (Bug
     expect(screen.getByLabelText('Add to favorites')).toBeTruthy();
   });
 
-  it('still hides the favorite/contact controls for an account with no BUYER role at all', () => {
+  it('shows them for an old account that holds only SELLER (tester bug: everything blocked)', () => {
     setupMocks(['SELLER'], null);
+    const screen = render(<PropertyDetailScreen />);
+
+    expect(screen.getByLabelText('Add to favorites')).toBeTruthy();
+    expect(screen.getByText('Send Enquiry')).toBeTruthy();
+  });
+
+  it('still hides the favorite control for an agent without the BUYER role', () => {
+    setupMocks(['REALTOR'], 'realtor');
     const screen = render(<PropertyDetailScreen />);
 
     expect(screen.queryByLabelText('Add to favorites')).toBeNull();
@@ -150,5 +158,48 @@ describe('PropertyDetailScreen — self-inquiry guard (net-new)', () => {
     const screen = render(<PropertyDetailScreen />);
 
     expect(screen.queryByText('Send Enquiry')).toBeNull();
+  });
+});
+
+describe('PropertyDetailScreen — sold homes and homeowners', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  const withProperty = (change: object) => {
+    setupMocks(['BUYER'], 'buyer');
+    (usePropertyQuery as jest.Mock).mockReturnValue({
+      data: { ...BASE_PROPERTY, ...change },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: jest.fn(),
+    });
+  };
+
+  it.each([
+    ['SOLD', 'This home is sold. It is no longer taking enquiries.', 'SOLD'],
+    ['RENTED', 'This home is rented. It is no longer taking enquiries.', 'RENTED'],
+  ])('a %s home says so and offers no way to enquire', (status, message, badge) => {
+    withProperty({ status });
+    const screen = render(<PropertyDetailScreen />);
+
+    expect(screen.getByText(new RegExp(message.split('.')[0]))).toBeTruthy();
+    expect(screen.getByText(badge)).toBeTruthy();
+    expect(screen.queryByText('Send Enquiry')).toBeNull();
+    expect(screen.queryByText(/Own this home/)).toBeNull();
+  });
+
+  it('lets a homeowner tell the agent, as a prefilled enquiry', () => {
+    withProperty({});
+    const navigate = jest.fn();
+    (useNavigation as jest.Mock).mockReturnValue({ navigate, goBack: jest.fn() });
+    const screen = render(<PropertyDetailScreen />);
+
+    fireEvent.press(screen.getByText('Tell the agent it was sold, rented or should come down'));
+
+    expect(navigate).toHaveBeenCalledWith('ContactAgent', {
+      propertyId: 5,
+      propertyTitle: 'Luxury Villa',
+      ownerNote: true,
+    });
   });
 });

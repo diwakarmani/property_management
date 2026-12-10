@@ -23,7 +23,8 @@ describe('rbac/permissions', () => {
       expect(hasPermission([ROLES.REALTOR], PERMISSIONS.SAVE_FAVORITES)).toBe(false);
       // SELLER is retired (ADR-0003): it grants nothing, and does not hide the buyer app.
       expect(hasPermission(['SELLER'], PERMISSIONS.MANAGE_OWN_PROPERTIES)).toBe(false);
-      expect(hasPermission(['SELLER'], PERMISSIONS.SAVE_FAVORITES)).toBe(false);
+      // An old account holding only SELLER is a home buyer (ADR-0003 Amendment 2).
+      expect(hasPermission(['SELLER'], PERMISSIONS.SAVE_FAVORITES)).toBe(true);
       expect(hasPermission(['SELLER', ROLES.BUYER], PERMISSIONS.SAVE_FAVORITES)).toBe(true);
       expect(hasPermission([ROLES.SUPER_ADMIN, ROLES.BUYER], PERMISSIONS.SAVE_FAVORITES)).toBe(
         false,

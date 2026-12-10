@@ -18,6 +18,7 @@ import {
   useMyListingsInfiniteQuery,
   useRequestDeletionMutation,
   usePublishPropertyMutation,
+  useCloseListingMutation,
 } from '@/api/hooks/useProperties';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import OptimizedImage from '@/components/common/OptimizedImage';
@@ -33,7 +34,7 @@ const STATUS_TABS = [
   { key: 'DELETION_REQUESTED', label: 'Delete Req.', icon: 'hourglass-outline', color: '#E67E22' },
   { key: 'SOLD', label: 'Sold', icon: 'cash-outline', color: '#2980B9' },
   { key: 'RENTED', label: 'Rented', icon: 'key-outline', color: '#8E44AD' },
-  { key: 'INACTIVE', label: 'Removed', icon: 'archive-outline', color: '#C0392B' },
+  { key: 'INACTIVE', label: 'Off market', icon: 'archive-outline', color: '#C0392B' },
 ] as const;
 
 type StatusTab = (typeof STATUS_TABS)[number]['key'];
@@ -169,7 +170,7 @@ const STATUS_BANNERS: Record<string, BannerCfg> = {
     icon: 'archive-outline',
     color: '#C0392B',
     bg: '#FDEDEC',
-    text: 'Removed — deletion approved by admin',
+    text: 'Off the market. Buyers cannot see it.',
   },
 };
 
@@ -202,12 +203,45 @@ type ListingCardProps = {
   navigation: any;
   onRequestDelete: (p: PropertyDTO) => void;
   onPublish: (p: PropertyDTO) => void;
+  onClose: (p: PropertyDTO, status: CloseStatus) => void;
 };
+
+type CloseStatus = 'SOLD' | 'RENTED' | 'INACTIVE';
+
+const CLOSE_COPY: Record<CloseStatus, { title: string; body: string; action: string }> = {
+  SOLD: {
+    title: 'Mark as sold?',
+    body: 'It leaves search results. People who saved it see it marked Sold and cannot send enquiries.',
+    action: 'Mark as sold',
+  },
+  RENTED: {
+    title: 'Mark as rented?',
+    body: 'It leaves search results. People who saved it see it marked Rented and cannot send enquiries.',
+    action: 'Mark as rented',
+  },
+  INACTIVE: {
+    title: 'Take off the market?',
+    body: 'Buyers can no longer see it. Your photos and details are kept, and you can list it again for review.',
+    action: 'Take off market',
+  },
+};
+
+const RELISTABLE = new Set(['SOLD', 'RENTED', 'INACTIVE']);
+const ON_PUBLIC_SITE = new Set(['ACTIVE', 'SOLD', 'RENTED']);
+const REMOVABLE_BY_REQUEST = new Set(['DRAFT', 'PENDING_APPROVAL']);
 
 const EDITABLE_STATUSES = new Set(['ACTIVE', 'DRAFT', 'PENDING_APPROVAL']);
 const IMAGE_ACCESSIBLE_STATUSES = new Set(['ACTIVE', 'DRAFT', 'PENDING_APPROVAL']);
 
-const ListingCard = ({ item, navigation, onRequestDelete, onPublish }: ListingCardProps) => {
+const ListingCard = ({
+  item,
+  navigation,
+  onRequestDelete,
+  onPublish,
+  onClose,
+}: ListingCardProps) => {
+  const soldStatus: CloseStatus =
+    item.listingType === 'RENT' || item.listingType === 'LEASE' ? 'RENTED' : 'SOLD';
   const statusColor = STATUS_COLORS[item.status] ?? colors.textSecondary;
   const statusLabel = STATUS_TABS.find((t) => t.key === item.status)?.label ?? item.status;
   const showActions = EDITABLE_STATUSES.has(item.status);
@@ -261,6 +295,38 @@ const ListingCard = ({ item, navigation, onRequestDelete, onPublish }: ListingCa
 
         {showBanner && <StatusBanner status={item.status} />}
 
+        {(ON_PUBLIC_SITE.has(item.status) || RELISTABLE.has(item.status)) && (
+          <View style={cardStyles.lifecycle}>
+            {item.status === 'ACTIVE' && (
+              <TouchableOpacity
+                style={[cardStyles.actionBtn, cardStyles.publishBtn]}
+                onPress={() => onClose(item, soldStatus)}
+                accessibilityRole="button"
+              >
+                <Text style={cardStyles.publishBtnText}>{CLOSE_COPY[soldStatus].action}</Text>
+              </TouchableOpacity>
+            )}
+            {RELISTABLE.has(item.status) && (
+              <TouchableOpacity
+                style={[cardStyles.actionBtn, cardStyles.publishBtn]}
+                onPress={() => onPublish(item)}
+                accessibilityRole="button"
+              >
+                <Text style={cardStyles.publishBtnText}>List again</Text>
+              </TouchableOpacity>
+            )}
+            {ON_PUBLIC_SITE.has(item.status) && (
+              <TouchableOpacity
+                style={[cardStyles.actionBtn, cardStyles.outlineBtn]}
+                onPress={() => onClose(item, 'INACTIVE')}
+                accessibilityRole="button"
+              >
+                <Text style={cardStyles.outlineBtnText}>Take off market</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
         {(showActions || showImageBtn) && (
           <View style={cardStyles.actions}>
             {item.status === 'DRAFT' && showActions && (
@@ -296,13 +362,15 @@ const ListingCard = ({ item, navigation, onRequestDelete, onPublish }: ListingCa
                   >
                     <Ionicons name="create-outline" size={16} color={colors.primary} />
                   </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[cardStyles.iconBtn, cardStyles.deleteIconBtn]}
-                    onPress={() => onRequestDelete(item)}
-                    accessibilityLabel="Request deletion"
-                  >
-                    <Ionicons name="trash-outline" size={16} color={colors.error} />
-                  </TouchableOpacity>
+                  {REMOVABLE_BY_REQUEST.has(item.status) && (
+                    <TouchableOpacity
+                      style={[cardStyles.iconBtn, cardStyles.deleteIconBtn]}
+                      onPress={() => onRequestDelete(item)}
+                      accessibilityLabel="Request deletion"
+                    >
+                      <Ionicons name="trash-outline" size={16} color={colors.error} />
+                    </TouchableOpacity>
+                  )}
                 </>
               )}
             </View>
@@ -375,6 +443,9 @@ const cardStyles = StyleSheet.create({
     borderRadius: 10,
   },
   publishBtn: { backgroundColor: colors.primary },
+  lifecycle: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
+  outlineBtn: { borderWidth: 1.5, borderColor: colors.primary },
+  outlineBtnText: { color: colors.primary, fontSize: 13, fontWeight: '700' as const },
   publishBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' as const },
   iconBtn: {
     width: 36,
@@ -413,6 +484,7 @@ const MyListingsScreen = ({ navigation, route }: any) => {
   const allListings = data?.items ?? [];
   const requestDeletion = useRequestDeletionMutation();
   const publishListing = usePublishPropertyMutation();
+  const closeListing = useCloseListingMutation();
 
   const errorMessage = isError
     ? ((error as any)?.response?.data?.message ?? 'Could not load your listings.')
@@ -458,6 +530,25 @@ const MyListingsScreen = ({ navigation, route }: any) => {
         },
       ],
     );
+  };
+
+  const handleClose = (property: PropertyDTO, status: CloseStatus) => {
+    const copy = CLOSE_COPY[status];
+    Alert.alert(copy.title, `${property.title}\n\n${copy.body}`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: copy.action,
+        style: status === 'INACTIVE' ? 'destructive' : 'default',
+        onPress: () =>
+          closeListing.mutate(
+            { id: property.id, status },
+            {
+              onError: (e: any) =>
+                Alert.alert('Error', e?.response?.data?.message ?? 'Could not update the listing.'),
+            },
+          ),
+      },
+    ]);
   };
 
   const handlePublish = (property: PropertyDTO) => {
@@ -510,6 +601,7 @@ const MyListingsScreen = ({ navigation, route }: any) => {
               navigation={navigation}
               onRequestDelete={handleRequestDelete}
               onPublish={handlePublish}
+              onClose={handleClose}
             />
           )}
           contentContainerStyle={styles.list}

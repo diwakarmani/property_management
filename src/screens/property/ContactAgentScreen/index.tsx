@@ -24,7 +24,7 @@ const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const ContactAgentScreen = () => {
   const route = useRoute();
   const navigation = useNavigation<any>();
-  const { propertyId, propertyTitle } = (route.params as any) ?? {};
+  const { propertyId, propertyTitle, ownerNote } = (route.params as any) ?? {};
   const user = useSelector((s: RootState) => s.auth.user);
   const isAuthenticated = useSelector((s: RootState) => s.auth.isAuthenticated);
   const [sending, setSending] = useState(false);
@@ -35,9 +35,12 @@ const ContactAgentScreen = () => {
   );
   const [email, setEmail] = useState(user?.email ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
-  const [message, setMessage] = useState(
-    propertyTitle ? `Hi, I'm interested in "${propertyTitle}". Please share more details.` : '',
-  );
+  const [message, setMessage] = useState(() => {
+    if (!propertyTitle) return '';
+    return ownerNote
+      ? `I own this home (${propertyTitle}). Please update the listing: it has been sold or rented, or I want it taken off the market. Please contact me to confirm.`
+      : `Hi, I'm interested in "${propertyTitle}". Please share more details.`;
+  });
   const [touched, setTouched] = useState(false);
   const [phoneLeft, setPhoneLeft] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);

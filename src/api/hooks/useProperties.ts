@@ -116,6 +116,15 @@ export const usePublishPropertyMutation = () => {
   });
 };
 
+export const useCloseListingMutation = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: number; status: 'SOLD' | 'RENTED' | 'INACTIVE' }) =>
+      PropertyService.closeListing(id, status),
+    onSettled: (_data, _error, { id }) => invalidateListings(qc, id),
+  });
+};
+
 // Signed out, the agent's phone and email come from the guest route (ADR-0007 Am. 2).
 export const useRevealContactMutation = () => {
   const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);

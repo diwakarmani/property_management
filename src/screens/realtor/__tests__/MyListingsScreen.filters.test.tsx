@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView } from 'react-native';
+import { Alert, ScrollView } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 
 import MyListingsScreen from '../MyListingsScreen';
@@ -7,6 +7,7 @@ import {
   useMyListingsInfiniteQuery,
   usePublishPropertyMutation,
   useRequestDeletionMutation,
+  useCloseListingMutation,
 } from '@/api/hooks/useProperties';
 
 jest.mock('@react-navigation/native', () => ({ useFocusEffect: jest.fn() }));
@@ -14,6 +15,7 @@ jest.mock('@/api/hooks/useProperties', () => ({
   useMyListingsInfiniteQuery: jest.fn(),
   useRequestDeletionMutation: jest.fn(),
   usePublishPropertyMutation: jest.fn(),
+  useCloseListingMutation: jest.fn(),
 }));
 
 const mockListings = useMyListingsInfiniteQuery as jest.MockedFunction<
@@ -26,13 +28,16 @@ const mockPublish = usePublishPropertyMutation as jest.MockedFunction<
   typeof usePublishPropertyMutation
 >;
 
-const listing = (id: number, title: string, status: string) => ({
+const closeMutate = jest.fn();
+const publishMutate = jest.fn();
+
+const listing = (id: number, title: string, status: string, listingType = 'SALE') => ({
   id,
   title,
   status,
   price: 500000,
   city: 'Austin',
-  listingType: 'SALE',
+  listingType,
   images: [],
 });
 
@@ -49,7 +54,8 @@ const renderWith = (items: unknown[]) => {
     isFetchingNextPage: false,
   } as any);
   mockRequestDeletion.mockReturnValue({ mutate: jest.fn() } as any);
-  mockPublish.mockReturnValue({ mutate: jest.fn() } as any);
+  mockPublish.mockReturnValue({ mutate: publishMutate } as any);
+  (useCloseListingMutation as jest.Mock).mockReturnValue({ mutate: closeMutate });
   return render(
     <MyListingsScreen
       navigation={{ navigate: jest.fn(), canGoBack: () => false, goBack: jest.fn() }}
@@ -72,7 +78,7 @@ describe('MyListingsScreen status filters', () => {
       'Delete Req.',
       'Sold',
       'Rented',
-      'Removed',
+      'Off market',
     ]) {
       expect(screen.getByText(label)).toBeTruthy();
     }
@@ -104,5 +110,38 @@ describe('MyListingsScreen status filters', () => {
     expect(screen.getByText('Austin')).toBeTruthy();
     expect(screen.getByText('Zilker, Austin')).toBeTruthy();
     expect(screen.queryByText(/^, /)).toBeNull();
+  });
+});
+
+describe('MyListingsScreen closing a listing (ADR-0005 Amendment 5)', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('marks a home sold only after the agent confirms', () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const screen = renderWith([listing(1, 'Lake House', 'ACTIVE')]);
+
+    fireEvent.press(screen.getByText('Mark as sold'));
+    expect(closeMutate).not.toHaveBeenCalled();
+    const [title, , buttons] = alert.mock.calls[0];
+    expect(title).toBe('Mark as sold?');
+    buttons!.find((b) => b.text === 'Mark as sold')!.onPress!();
+
+    expect(closeMutate).toHaveBeenCalledWith({ id: 1, status: 'SOLD' }, expect.anything());
+  });
+
+  it('offers "rented" for a rental', () => {
+    const screen = renderWith([listing(1, 'Loft', 'ACTIVE', 'RENT')]);
+    expect(screen.getByText('Mark as rented')).toBeTruthy();
+    expect(screen.queryByText('Mark as sold')).toBeNull();
+  });
+
+  it('lists a sold home again, and a draft has no closing actions', () => {
+    const sold = renderWith([listing(1, 'Lake House', 'SOLD')]);
+    fireEvent.press(sold.getByText('List again'));
+    expect(publishMutate).toHaveBeenCalledWith(1, expect.anything());
+
+    const draft = renderWith([listing(2, 'Draft Home', 'DRAFT')]);
+    expect(draft.queryByText('Take off market')).toBeNull();
+    expect(draft.getByLabelText('Request deletion')).toBeTruthy();
   });
 });

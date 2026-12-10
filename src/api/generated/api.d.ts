@@ -1210,8 +1210,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Reveal owner contact details (BUYER or REALTOR)
-         * @description BUYER or REALTOR can reveal masked contact info (realtors may contact other realtors' listings, e.g. co-brokerage/referrals); increments contactCount and notifies owner on first reveal. Rejected if the caller owns the listing.
+         * Reveal the agent's contact details
+         * @description Any signed-in user; increments contactCount and notifies the agent on first reveal. Rejected if the caller owns the listing.
          */
         post: operations["revealContact"];
         delete?: never;
@@ -1235,7 +1235,7 @@ export interface paths {
         head?: never;
         /**
          * Update property status
-         * @description Admin/Realtor can update property status
+         * @description Admins set any status. The listing's agent may close a live listing (SOLD for a sale, RENTED for a rental) or take it off the market (INACTIVE).
          */
         patch: operations["updatePropertyStatus"];
         trace?: never;

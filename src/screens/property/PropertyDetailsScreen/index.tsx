@@ -30,6 +30,7 @@ import {
 } from '@/api/hooks/useFavorites';
 import { useRealtorProfileQuery } from '@/api/hooks/useStats';
 import AsyncBoundary from '@/components/common/AsyncBoundary';
+import PhotoViewer from '@/components/property/PhotoViewer';
 import type { RootState } from '@/store';
 import { hasBuyerRole, canContactPropertyOwner } from '@/utils/rbac/permissions';
 import { useRequireAuth } from '@/hooks/useRequireAuth';
@@ -325,6 +326,7 @@ const PropertyDetailScreen = () => {
   const showContact = canContact || !isAuthenticated;
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [descExpanded, setDescExpanded] = useState(false);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const galleryRef = useRef<ScrollViewInstance>(null);
 
   const [revealModalVisible, setRevealModalVisible] = useState(false);
@@ -391,10 +393,11 @@ const PropertyDetailScreen = () => {
     });
   };
 
-  const openInquiry = () => {
+  const openInquiry = (aboutOwnership = false) => {
     (navigation as any).navigate('ContactAgent', {
       propertyId: property?.id ?? id,
       propertyTitle: property?.title,
+      ...(aboutOwnership ? { ownerNote: true } : {}),
     });
   };
 
@@ -469,8 +472,13 @@ const PropertyDetailScreen = () => {
     );
   }
 
-  const listingLabel =
-    property.listingType === 'SALE'
+  // Sold and rented homes stay readable (a saved home should not vanish) but take no contact.
+  const closed =
+    property.status === 'SOLD' ? 'sold' : property.status === 'RENTED' ? 'rented' : null;
+  const canReachAgent = showContact && !isOwnListing && !closed;
+  const listingLabel = closed
+    ? closed.toUpperCase()
+    : property.listingType === 'SALE'
       ? 'BUY'
       : property.listingType === 'RENT'
         ? 'RENT'
@@ -695,12 +703,19 @@ const PropertyDetailScreen = () => {
               style={styles.galleryScroll}
             >
               {imageUrls.map((url, idx) => (
-                <Image
+                <TouchableOpacity
                   key={idx}
-                  testID={`galleryImage-${idx}`}
-                  source={{ uri: url }}
-                  style={styles.image}
-                />
+                  activeOpacity={0.95}
+                  onPress={() => setViewerIndex(idx)}
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel={`Open photo ${idx + 1} of ${imageUrls.length}`}
+                >
+                  <Image
+                    testID={`galleryImage-${idx}`}
+                    source={{ uri: url }}
+                    style={styles.image}
+                  />
+                </TouchableOpacity>
               ))}
             </ScrollView>
 
@@ -814,6 +829,14 @@ const PropertyDetailScreen = () => {
         )}
 
         <View style={styles.content}>
+          {closed && (
+            <View style={styles.closedBanner} accessibilityRole="alert">
+              <Ionicons name="information-circle" size={18} color={colors.info} />
+              <Text style={styles.closedBannerText}>
+                This home is {closed}. It is no longer taking enquiries.
+              </Text>
+            </View>
+          )}
           <View style={styles.priceRow}>
             <View>
               <Text style={styles.price}>{formatPrice(property.price)}</Text>
@@ -1134,10 +1157,23 @@ const PropertyDetailScreen = () => {
               )}
             </View>
           )}
+
+          {canReachAgent && (
+            <View style={styles.ownerNote}>
+              <Text style={styles.ownerNoteText}>
+                Own this home? The agent manages this listing.
+              </Text>
+              <TouchableOpacity onPress={() => openInquiry(true)} accessibilityRole="button">
+                <Text style={styles.ownerNoteLink}>
+                  Tell the agent it was sold, rented or should come down
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
       </ScrollView>
 
-      {showContact && !isOwnListing && (
+      {canReachAgent && (
         <View
           style={[
             styles.footer,
@@ -1181,7 +1217,11 @@ const PropertyDetailScreen = () => {
             )}
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.inquiryButton} onPress={openInquiry} activeOpacity={0.85}>
+          <TouchableOpacity
+            style={styles.inquiryButton}
+            onPress={() => openInquiry()}
+            activeOpacity={0.85}
+          >
             <LinearGradient
               colors={[colors.primary, colors.primaryDark]}
               start={{ x: 0, y: 0 }}
@@ -1195,11 +1235,18 @@ const PropertyDetailScreen = () => {
         </View>
       )}
 
-      {showContact && isContacted && (
+      {canReachAgent && isContacted && (
         <View style={[styles.contactedBanner, { paddingBottom: Math.max(6, insets.bottom) }]}>
           <Ionicons name="checkmark-circle" size={14} color={colors.success} />
           <Text style={styles.contactedBannerText}>You've contacted the agent</Text>
         </View>
+      )}
+      {viewerIndex !== null && (
+        <PhotoViewer
+          urls={imageUrls}
+          startIndex={viewerIndex}
+          onClose={() => setViewerIndex(null)}
+        />
       )}
       {showContact && (
         <ContactRevealModal
@@ -1526,6 +1573,31 @@ const styles = StyleSheet.create({
   },
 
   content: { padding: spacing.lg },
+
+  closedBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.infoSurface,
+    borderRadius: 12,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  closedBannerText: { flex: 1, color: colors.info, fontSize: typography.fontSize.sm },
+  ownerNote: {
+    marginTop: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderLight,
+    gap: spacing.xs,
+  },
+  ownerNoteText: { color: colors.textSecondary, fontSize: typography.fontSize.sm },
+  ownerNoteLink: {
+    color: colors.primary,
+    fontSize: typography.fontSize.sm,
+    fontWeight: typography.fontWeight.semibold,
+    paddingVertical: spacing.sm,
+  },
 
   priceRow: {
     flexDirection: 'row',

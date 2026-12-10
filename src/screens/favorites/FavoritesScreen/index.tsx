@@ -124,9 +124,14 @@ const SignedInFavorites = () => {
               style={[
                 styles.typeBadge,
                 item.listingType === 'RENT' ? styles.rentBadge : styles.saleBadge,
+                (item.status === 'SOLD' || item.status === 'RENTED') && styles.closedBadge,
               ]}
             >
-              <Text style={styles.typeBadgeText}>{item.listingType}</Text>
+              <Text style={styles.typeBadgeText}>
+                {item.status === 'SOLD' || item.status === 'RENTED'
+                  ? item.status
+                  : item.listingType}
+              </Text>
             </View>
           )}
           <View style={styles.priceOnImage}>
@@ -445,6 +450,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   saleBadge: { backgroundColor: colors.primary },
+  closedBadge: { backgroundColor: colors.text },
   rentBadge: { backgroundColor: '#2980B9' },
   typeBadgeText: {
     color: colors.white,
