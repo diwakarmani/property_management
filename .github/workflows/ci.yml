@@ -54,7 +54,7 @@ jobs:
           npx expo export --platform android --output-dir dist/android
       - name: Upload coverage
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mobile-coverage
           path: coverage
